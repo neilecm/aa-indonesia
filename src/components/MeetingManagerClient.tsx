@@ -9,6 +9,7 @@ import { normalizeZoomJoinUrl } from "@/lib/zoom";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { JoinZoomButton } from "./JoinZoomButton";
 import { LanguageSelector } from "./LanguageSelector";
+import { useLanguage } from "./LanguageProvider";
 import { MapPinPicker } from "./MapPinPicker";
 import { MediaAttachmentFields } from "./MediaAttachmentFields";
 
@@ -330,15 +331,17 @@ export function MeetingManagerClient({
     router.refresh();
   }
 
+  const { t } = useLanguage();
+
   return (
     <div className="space-y-5">
       {/* 3 Clean Horizontal Tabs */}
       <div className="flex flex-wrap gap-1.5 border-b border-slate-200 pb-3">
         {(
           [
-            ["meetings", `Meetings (${meetings.length})`],
-            ["contacts", `Contacts (${contacts.length})`],
-            ["hometowns", "Hometowns & Log"],
+            ["meetings", `${t.meetingsDash.tabMeetings} (${meetings.length})`],
+            ["contacts", `${t.meetingsDash.tabContacts} (${contacts.length})`],
+            ["hometowns", t.meetingsDash.tabHometowns],
           ] as const
         ).map(([tabKey, tabLabel]) => (
           <button

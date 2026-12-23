@@ -19,6 +19,8 @@ import {
   X,
 } from "lucide-react";
 
+import { useLanguage } from "./LanguageProvider";
+
 interface AdminHeaderProps {
   role?: "ADMIN" | "SECRETARY" | "MEMBER";
   displayName?: string;
@@ -28,7 +30,7 @@ export function AdminHeader({ role = "ADMIN", displayName }: AdminHeaderProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [lang, setLang] = useState<"en" | "id">("en");
+  const { locale, toggleLocale, t } = useLanguage();
   const drawerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -84,11 +86,11 @@ export function AdminHeader({ role = "ADMIN", displayName }: AdminHeaderProps) {
         <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
-            onClick={() => setLang((l) => (l === "en" ? "id" : "en"))}
+            onClick={toggleLocale}
             aria-label="Switch language"
             className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-[#1f1f1f] transition hover:border-[#0b57d0] hover:text-[#0b57d0]"
           >
-            {lang.toUpperCase()}
+            {locale.toUpperCase()}
           </button>
 
           <button
@@ -118,65 +120,67 @@ export function AdminHeader({ role = "ADMIN", displayName }: AdminHeaderProps) {
               )}
 
             <div className="space-y-1">
-              <p className="px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Community</p>
+              <p className="px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                {t.nav.communitySection}
+              </p>
               <Link href="/community" onClick={() => setMenuOpen(false)} className={navItemCls("/community")}>
                 <Home className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-                <span>Community</span>
+                <span>{t.nav.home}</span>
               </Link>
               <Link href="/community/groups" onClick={() => setMenuOpen(false)} className={navItemCls("/community/groups")}>
                 <MessageSquare className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-                <span>Communities</span>
+                <span>{t.nav.communities}</span>
               </Link>
               <Link href="/community/my-listings" onClick={() => setMenuOpen(false)} className={navItemCls("/community/my-listings")}>
                 <ClipboardList className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-                <span>My Listings</span>
+                <span>{t.nav.myListings}</span>
               </Link>
               <Link href="/community/birthdays" onClick={() => setMenuOpen(false)} className={navItemCls("/community/birthdays")}>
                 <Cake className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-                <span>Birthdays</span>
+                <span>{t.nav.birthdays}</span>
               </Link>
               <Link href="/community/sponsors" onClick={() => setMenuOpen(false)} className={navItemCls("/community/sponsors")}>
                 <Users className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-                <span>Sponsors</span>
+                <span>{t.nav.sponsors}</span>
               </Link>
               <Link href="/community/settings" onClick={() => setMenuOpen(false)} className={navItemCls("/community/settings")}>
                 <Settings className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-                <span>Settings</span>
+                <span>{t.nav.settings}</span>
               </Link>
             </div>
 
             {(role === "ADMIN" || role === "SECRETARY") && (
               <div className="space-y-1 border-t border-slate-100 pt-2">
                 <p className="px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                  Trusted Servant
+                  {t.nav.trustedServantSection}
                 </p>
                 {role === "ADMIN" && (
                   <>
                     <Link href="/admin" onClick={() => setMenuOpen(false)} className={navItemCls("/admin")}>
                       <ShieldCheck className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-                      <span>Moderation</span>
+                      <span>{t.nav.moderation}</span>
                     </Link>
                     <Link href="/admin/api-keys" onClick={() => setMenuOpen(false)} className={navItemCls("/admin/api-keys")}>
                       <KeyRound className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-                      <span>API Keys</span>
+                      <span>{t.nav.apiKeys}</span>
                     </Link>
                   </>
                 )}
                 <Link href="/dashboard/meetings" onClick={() => setMenuOpen(false)} className={navItemCls("/dashboard/meetings")}>
                   <Calendar className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-                  <span>Manage Meetings</span>
+                  <span>{t.nav.manageMeetings}</span>
                 </Link>
               </div>
             )}
 
             <div className="space-y-1 border-t border-slate-100 pt-2">
               <Link
-                href={`/${lang}`}
+                href={`/${locale}`}
                 onClick={() => setMenuOpen(false)}
                 className="flex min-h-[40px] items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-[#444746] hover:bg-slate-50 hover:text-[#1f1f1f]"
               >
                 <Globe className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-                <span>Public Site</span>
+                <span>{t.nav.publicSite}</span>
               </Link>
               <button
                 type="button"
@@ -187,7 +191,7 @@ export function AdminHeader({ role = "ADMIN", displayName }: AdminHeaderProps) {
                 className="flex min-h-[40px] w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-rose-700 hover:bg-rose-50"
               >
                 <LogOut className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-                <span>Sign Out</span>
+                <span>{t.nav.signOut}</span>
               </button>
             </div>
           </nav>

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { LanguageProvider } from "@/components/LanguageProvider";
 import "./globals.css";
 
 export const viewport: Viewport = {
@@ -25,7 +26,7 @@ export default function RootLayout({
   return (
     <html lang="en" className="overflow-x-clip">
       <body className="min-h-dvh overflow-x-clip antialiased bg-[#f8fafd] text-[#1f1f1f]">
-        {children}
+        <LanguageProvider>{children}</LanguageProvider>
       </body>
     </html>
   );

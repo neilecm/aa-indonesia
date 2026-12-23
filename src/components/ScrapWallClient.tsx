@@ -7,6 +7,7 @@ import { compressAndUploadMedia } from "@/lib/client-media-compress";
 import { MediaAttachmentFields } from "./MediaAttachmentFields";
 import { MediaRenderer } from "./MediaRenderer";
 import { MemberTagPicker } from "./MemberTagPicker";
+import { useLanguage } from "./LanguageProvider";
 
 export function ScrapWallClient({
   recipientId,
@@ -97,6 +98,7 @@ export function ScrapWallClient({
     alert("Report submitted to moderators. Thank you.");
   }
 
+  const { t } = useLanguage();
   return (
     <div className="space-y-4">
       <form onSubmit={postScrap} className="space-y-2.5 rounded-2xl bg-[#f0f4f9] p-4">
@@ -106,9 +108,7 @@ export function ScrapWallClient({
           value={body}
           onChange={(e) => setBody(e.target.value)}
           placeholder={
-            isOwnProfile
-              ? "Post an update or reflection on your wall..."
-              : "Leave an encouraging scrap on this wall..."
+            isOwnProfile ? t.home.selfWallPlaceholder : t.home.otherWallPlaceholder
           }
           className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
         />
@@ -146,7 +146,7 @@ export function ScrapWallClient({
             onClick={() => setShowMedia((v) => !v)}
             className="rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-[#444746] hover:bg-slate-100"
           >
-            {showMedia ? "Hide photo / video" : "+ Add photo / video"}
+            {showMedia ? "×" : t.home.addMedia}
           </button>
 
           <button
@@ -154,7 +154,7 @@ export function ScrapWallClient({
             disabled={saving}
             className="rounded-full bg-[#0b57d0] px-5 py-1.5 text-xs font-semibold text-white hover:bg-[#0842a0] disabled:opacity-50"
           >
-            {saving ? "Compressing & Posting..." : "Post Scrap"}
+            {saving ? t.home.posting : t.home.postScrap}
           </button>
         </div>
       </form>
@@ -184,7 +184,7 @@ export function ScrapWallClient({
                     onClick={() => reportItem(s.id)}
                     className="text-[11px] text-slate-400 hover:text-red-600"
                   >
-                    Report
+                    {t.home.report}
                   </button>
                 </div>
               </div>

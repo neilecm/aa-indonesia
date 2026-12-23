@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { AdminHeader } from "@/components/AdminHeader";
 import { AdminBirthdaysSection } from "@/components/AdminBirthdaysSection";
+import { useLanguage } from "@/components/LanguageProvider";
 
 interface AdminUserRow {
   id: string;
@@ -359,6 +360,7 @@ export default function AdminPage() {
     });
   }, [users, userSearch, userFilter]);
 
+  const { t } = useLanguage();
   const customRegions = useMemo(() => regions.filter((r) => !r.isBuiltIn), [regions]);
   const cardCls = "rounded-xl border border-slate-200 bg-white p-4 sm:p-5";
 
@@ -368,8 +370,8 @@ export default function AdminPage() {
 
       <main className="mx-auto max-w-6xl space-y-4 px-4 py-6 sm:px-6">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-[#1f1f1f]">Admin &amp; Moderation</h1>
-          <p className="text-xs text-[#444746]">Approve members, manage roles, and review moderation queues.</p>
+          <h1 className="text-xl font-bold tracking-tight text-[#1f1f1f]">{t.admin.title}</h1>
+          <p className="text-xs text-[#444746]">{t.admin.subtitle}</p>
         </div>
 
         {banner && (
@@ -397,7 +399,7 @@ export default function AdminPage() {
             }`}
           >
             <span className="flex items-center gap-1.5 font-medium text-[#444746]">
-              <Users className="h-3.5 w-3.5 text-[#0b57d0]" /> Pending
+              <Users className="h-3.5 w-3.5 text-[#0b57d0]" /> {t.admin.pending}
             </span>
             <strong className={`text-sm font-bold ${pendingCount > 0 ? "text-amber-700" : "text-[#1f1f1f]"}`}>
               {pendingCount}
@@ -412,7 +414,7 @@ export default function AdminPage() {
             }`}
           >
             <span className="flex items-center gap-1.5 font-medium text-[#444746]">
-              <ShieldAlert className="h-3.5 w-3.5 text-rose-600" /> Reports
+              <ShieldAlert className="h-3.5 w-3.5 text-rose-600" /> {t.admin.reports}
             </span>
             <strong
               className={`text-sm font-bold ${
@@ -429,7 +431,7 @@ export default function AdminPage() {
             className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs transition hover:border-[#0b57d0]"
           >
             <span className="flex items-center gap-1.5 font-medium text-[#444746]">
-              <Mail className="h-3.5 w-3.5 text-[#0b57d0]" /> Inquiries
+              <Mail className="h-3.5 w-3.5 text-[#0b57d0]" /> {t.admin.inquiries}
             </span>
             <strong className="text-sm font-bold text-[#1f1f1f]">{openInquiries.length}</strong>
           </a>
@@ -439,7 +441,7 @@ export default function AdminPage() {
             className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs transition hover:border-[#0b57d0]"
           >
             <span className="flex items-center gap-1.5 font-medium text-[#444746]">
-              <KeyRound className="h-3.5 w-3.5 text-[#0b57d0]" /> Integrations
+              <KeyRound className="h-3.5 w-3.5 text-[#0b57d0]" /> {t.admin.integrations}
             </span>
             <strong className={`text-xs font-semibold ${integrations.maps ? "text-emerald-700" : "text-slate-500"}`}>
               {integrations.maps ? "Maps OK" : "Not Set"}

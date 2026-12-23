@@ -11,6 +11,8 @@ import { TagApprovalsClient } from "@/components/TagApprovalsClient";
 import { canViewerSeeTaggedMedia } from "@/lib/tags";
 import { JoinZoomButton } from "@/components/JoinZoomButton";
 import { formatDay, formatTime12h, formatTimezoneLabel, minutesUntilMeeting } from "@/lib/i18n";
+import { getCommunityDict } from "@/lib/community-i18n";
+import { getServerLocale } from "@/lib/server-locale";
 import { normalizeZoomJoinUrl } from "@/lib/zoom";
 import { distanceKm } from "@/lib/listings";
 import {
@@ -29,6 +31,8 @@ export default async function CommunityHomePage() {
   if (!user) {
     redirect("/community/login");
   }
+  const locale = await getServerLocale();
+  const dict = getCommunityDict(locale);
 
   const [rawScraps, approvedNotes, pendingNotes, memberships, books, pendingTags, activeMeetings] =
     await Promise.all([
@@ -129,12 +133,12 @@ export default async function CommunityHomePage() {
                 {user.ghostMode ? (
                   <>
                     <EyeOff strokeWidth={1.75} className="h-3 w-3" />
-                    <span>Ghost Mode (Hidden)</span>
+                    <span>{dict.home.ghostMode}</span>
                   </>
                 ) : (
                   <>
                     <ShieldCheck strokeWidth={1.75} className="h-3 w-3" />
-                    <span>Visible to Members</span>
+                    <span>{dict.home.visibleToMembers}</span>
                   </>
                 )}
               </span>
@@ -150,20 +154,20 @@ export default async function CommunityHomePage() {
                 {user.showWhatsapp && decryptedWhatsapp ? (
                   <WhatsAppLink phone={decryptedWhatsapp} />
                 ) : (
-                  "Hidden"
+                  locale === "id" ? "Tersembunyi" : "Hidden"
                 )}
               </dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-[#444746]">Home Group:</dt>
+              <dt className="text-[#444746]">{dict.home.homeGroup}</dt>
               <dd className="font-medium text-[#1f1f1f]">
-                {user.showHomeGroup && decryptedHomeGroup ? decryptedHomeGroup : "Hidden"}
+                {user.showHomeGroup && decryptedHomeGroup ? decryptedHomeGroup : locale === "id" ? "Tersembunyi" : "Hidden"}
               </dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-[#444746]">12th-Step Calls:</dt>
+              <dt className="text-[#444746]">{dict.home.stepCalls}</dt>
               <dd className="font-medium text-[#1f1f1f]">
-                {user.available12Step ? "Available" : "Off"}
+                {user.available12Step ? dict.home.available : dict.home.off}
               </dd>
             </div>
           </dl>
@@ -172,16 +176,16 @@ export default async function CommunityHomePage() {
             href="/community/settings"
             className="mt-4 block w-full rounded-full bg-[#0b57d0] py-2 text-center text-xs font-semibold text-white transition hover:bg-[#0842a0]"
           >
-            Customize Profile & Anonymity
+            {dict.home.customizeProfile}
           </Link>
         </div>
 
         {/* My Communities */}
         <div className="rounded-3xl border border-slate-200/80 bg-white p-5">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-[#1f1f1f]">My Communities</h2>
+            <h2 className="text-sm font-semibold text-[#1f1f1f]">{dict.home.myCommunities}</h2>
             <Link href="/community/groups" className="text-xs font-medium text-[#0b57d0]">
-              Browse all
+              {dict.home.browseAll}
             </Link>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -201,14 +205,14 @@ export default async function CommunityHomePage() {
         {/* My Books */}
         <div className="rounded-3xl border border-slate-200/80 bg-white p-5">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-[#1f1f1f]">My Bookshelf</h2>
+            <h2 className="text-sm font-semibold text-[#1f1f1f]">{dict.home.myBookshelf}</h2>
             <Link href="/community/books" className="text-xs font-medium text-[#0b57d0]">
-              Add book
+              {dict.home.addBook}
             </Link>
           </div>
           <ul className="mt-2.5 space-y-1.5 text-xs text-[#444746]">
             {books.length === 0 ? (
-              <li className="text-slate-400">No books shared yet.</li>
+              <li className="text-slate-400">{dict.home.noBooks}</li>
             ) : (
               books.map((b) => (
                 <li key={b.id}>
@@ -230,11 +234,11 @@ export default async function CommunityHomePage() {
       <div className="min-w-0 space-y-6 lg:col-span-2">
         {(user.lat == null || user.lng == null) && (
           <div className="rounded-2xl border border-slate-200/80 bg-white px-4 py-3 text-xs text-[#444746]">
-            Add your area in{" "}
+            {dict.home.areaPromptPrefix}{" "}
             <Link href="/community/settings" className="font-semibold text-[#0b57d0] hover:underline">
-              Customize Profile &amp; Anonymity
+              {dict.home.customizeProfile}
             </Link>{" "}
-            to see the closest in-person meetings to you.
+            {dict.home.areaPromptSuffix}
           </div>
         )}
         {user.lat != null && user.lng != null && (
@@ -297,13 +301,13 @@ export default async function CommunityHomePage() {
               <div className="min-w-0">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#0b57d0]">
                   <Calendar strokeWidth={1.75} className="h-3.5 w-3.5" />
-                  <span>Next Online Zoom Meeting</span>
+                  <span>{dict.home.nextZoomMeeting}</span>
                 </span>
                 <h2 className="mt-1 break-words text-sm font-semibold text-[#1f1f1f]">
                   {nextZoomMeeting.title}
                 </h2>
                 <p className="text-xs text-[#444746]">
-                  {formatDay(nextZoomMeeting.dayOfWeek, "en")} • {nextZoomMeeting.time24} (
+                  {formatDay(nextZoomMeeting.dayOfWeek, locale)} • {nextZoomMeeting.time24} (
                   {formatTime12h(nextZoomMeeting.time24)}){" "}
                   {formatTimezoneLabel(nextZoomMeeting.timezone)}
                 </p>
@@ -318,10 +322,10 @@ export default async function CommunityHomePage() {
                   compact
                 />
                 <Link
-                  href="/en/meetings"
+                  href={`/${locale}/meetings`}
                   className="inline-flex min-h-[34px] items-center rounded-full bg-[#f0f4f9] px-3.5 py-1.5 text-xs font-medium text-[#1f1f1f] hover:bg-slate-200"
                 >
-                  Full Schedule
+                  {dict.home.fullSchedule}
                 </Link>
               </div>
             </div>
@@ -333,12 +337,12 @@ export default async function CommunityHomePage() {
         {pendingNotes.length > 0 && (
           <section className="rounded-3xl bg-[#f0f4f9] p-5">
             <h2 className="text-sm font-semibold text-[#0b57d0]">
-              Pending Gratitude Notes (Require Your Approval)
+              {dict.home.pendingGratitude}
             </h2>
             <div className="mt-3 space-y-3">
               {pendingNotes.map((n) => (
                 <div key={n.id} className="rounded-2xl bg-white p-4 text-xs">
-                  <strong className="text-[#0b57d0]">{n.author.displayName}</strong> wrote:
+                  <strong className="text-[#0b57d0]">{n.author.displayName}</strong>:
                   <p className="mt-1 text-[#444746]">{n.body}</p>
                   <MediaRenderer
                     imageUrl={n.imageUrl}
@@ -355,9 +359,9 @@ export default async function CommunityHomePage() {
         )}
 
         <section className="rounded-3xl border border-slate-200/80 bg-white p-6">
-          <h2 className="text-base font-semibold text-[#1f1f1f]">My Scrapbook Wall</h2>
+          <h2 className="text-base font-semibold text-[#1f1f1f]">{dict.home.myScrapbookWall}</h2>
           <p className="mb-4 text-xs text-[#444746]">
-            Visible only to approved members (never indexed by search engines).
+            {dict.home.scrapbookSubtitle}
           </p>
           <ScrapWallClient
             recipientId={user.id}
@@ -370,18 +374,10 @@ export default async function CommunityHomePage() {
         </section>
 
         <section className="rounded-3xl border border-slate-200/80 bg-white p-6">
-          <h2 className="text-base font-semibold text-[#1f1f1f]">Gratitude Notes</h2>
+          <h2 className="text-base font-semibold text-[#1f1f1f]">{dict.home.gratitudeNotes}</h2>
           {approvedNotes.length === 0 ? (
             <p className="mt-2 text-xs text-[#444746]">
-              No approved gratitude notes yet.{" "}
-              <Link href="/community/members" className="font-semibold text-[#0b57d0] hover:underline">
-                Browse members
-              </Link>{" "}
-              or share a note in{" "}
-              <Link href="/community/groups" className="font-semibold text-[#0b57d0] hover:underline">
-                Communities
-              </Link>
-              .
+              {dict.home.noGratitude}
             </p>
           ) : (
             <div className="mt-3 space-y-2.5">

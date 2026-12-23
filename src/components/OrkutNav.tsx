@@ -16,6 +16,8 @@ import {
   X,
 } from "lucide-react";
 
+import { useLanguage } from "./LanguageProvider";
+
 export function OrkutNav({
   displayName,
   role,
@@ -26,7 +28,7 @@ export function OrkutNav({
   const pathname = usePathname();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [lang, setLang] = useState<"en" | "id">("en");
+  const { locale, toggleLocale, t } = useLanguage();
 
   async function logout() {
     await fetch("/api/auth/me", { method: "DELETE" });
@@ -66,11 +68,11 @@ export function OrkutNav({
         <div className="relative flex shrink-0 items-center gap-2 text-xs">
           <button
             type="button"
-            onClick={() => setLang((l) => (l === "en" ? "id" : "en"))}
+            onClick={toggleLocale}
             aria-label="Switch language"
             className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-[#1f1f1f] transition hover:border-[#0b57d0] hover:text-[#0b57d0]"
           >
-            {lang.toUpperCase()}
+            {locale.toUpperCase()}
           </button>
           <button
             type="button"
@@ -95,45 +97,45 @@ export function OrkutNav({
           <nav className="absolute z-30 mt-1.5 flex max-h-[calc(100vh-4.5rem)] w-max min-w-[220px] max-w-[calc(100vw-2rem)] flex-col gap-0.5 overflow-y-auto rounded-2xl border border-gray-200 bg-white/95 p-2 text-[#1f1f1f] shadow-sm backdrop-blur-md">
             <Link href="/community" onClick={() => setMenuOpen(false)} className={rowCls("/community")}>
               <Sparkles strokeWidth={1.75} className={iconCls("/community")} />
-              <span>Home</span>
+              <span>{t.nav.home}</span>
             </Link>
             <Link href="/community/members" onClick={() => setMenuOpen(false)} className={rowCls("/community/members")}>
               <Users strokeWidth={1.75} className={iconCls("/community/members")} />
-              <span>Members</span>
+              <span>{t.nav.members}</span>
             </Link>
             <Link href="/community/groups" onClick={() => setMenuOpen(false)} className={rowCls("/community/groups")}>
               <svg className={iconCls("/community/groups")} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-4 4v-4z" />
               </svg>
-              <span>Communities</span>
+              <span>{t.nav.communities}</span>
             </Link>
             <Link href="/community/books" onClick={() => setMenuOpen(false)} className={rowCls("/community/books")}>
               <BookOpen strokeWidth={1.75} className={iconCls("/community/books")} />
-              <span>Bookshelf</span>
+              <span>{t.nav.bookshelf}</span>
             </Link>
             <Link href="/community/albums" onClick={() => setMenuOpen(false)} className={rowCls("/community/albums")}>
               <ImageIcon strokeWidth={1.75} className={iconCls("/community/albums")} />
-              <span>Photos &amp; Videos</span>
+              <span>{t.nav.photosVideos}</span>
             </Link>
             <Link href="/community/my-listings" onClick={() => setMenuOpen(false)} className={rowCls("/community/my-listings")}>
               <svg className={iconCls("/community/my-listings")} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
               </svg>
-              <span>My Listings</span>
+              <span>{t.nav.myListings}</span>
             </Link>
             <Link href="/community/birthdays" onClick={() => setMenuOpen(false)} className={rowCls("/community/birthdays")}>
               <svg className={iconCls("/community/birthdays")} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M20 21v-8a2 2 0 00-2-2H6a2 2 0 00-2 2v8M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1M2 21h20M12 8v3M12 4a1 1 0 100 2 1 1 0 000-2z" />
               </svg>
-              <span>Birthdays</span>
+              <span>{t.nav.birthdays}</span>
             </Link>
             <Link href="/community/sponsors" onClick={() => setMenuOpen(false)} className={rowCls("/community/sponsors")}>
               <Users strokeWidth={1.75} className={iconCls("/community/sponsors")} />
-              <span>Sponsors</span>
+              <span>{t.nav.sponsors}</span>
             </Link>
             <Link href="/community/settings" onClick={() => setMenuOpen(false)} className={rowCls("/community/settings")}>
               <ShieldCheck strokeWidth={1.75} className={iconCls("/community/settings")} />
-              <span>Edit Profile</span>
+              <span>{t.nav.editProfile}</span>
             </Link>
 
             {(role === "ADMIN" || role === "SECRETARY") && (
@@ -141,12 +143,12 @@ export function OrkutNav({
                 <div className="my-1.5 border-t border-gray-100" />
                 <Link href="/dashboard/meetings" onClick={() => setMenuOpen(false)} className={rowCls("/dashboard/meetings")}>
                   <Calendar strokeWidth={1.75} className={iconCls("/dashboard/meetings")} />
-                  <span>Manage Meetings</span>
+                  <span>{t.nav.manageMeetings}</span>
                 </Link>
                 {role === "ADMIN" && (
                   <Link href="/admin" onClick={() => setMenuOpen(false)} className={rowCls("/admin")}>
                     <ShieldCheck strokeWidth={1.75} className={iconCls("/admin")} />
-                    <span>Admin Panel</span>
+                    <span>{t.nav.adminPanel}</span>
                   </Link>
                 )}
               </>
@@ -154,12 +156,12 @@ export function OrkutNav({
 
             <div className="my-1.5 border-t border-gray-100" />
             <Link
-              href={`/${lang}`}
+              href={`/${locale}`}
               onClick={() => setMenuOpen(false)}
               className="flex w-full items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-[#1f1f1f] transition-colors hover:bg-gray-100/80"
             >
               <Globe strokeWidth={1.75} className="h-4 w-4 shrink-0 text-gray-600" />
-              <span>Public Site</span>
+              <span>{t.nav.publicSite}</span>
             </Link>
             <button
               type="button"
@@ -170,7 +172,7 @@ export function OrkutNav({
               className="flex w-full items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm font-medium text-[#1f1f1f] transition-colors hover:bg-gray-100/80"
             >
               <LogOut strokeWidth={1.75} className="h-4 w-4 shrink-0 text-gray-600" />
-              <span>Sign Out ({displayName})</span>
+              <span>{t.nav.signOut} ({displayName})</span>
             </button>
           </nav>
         </div>

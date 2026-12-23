@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Cake, Search } from "lucide-react";
+import { useLanguage } from "@/components/LanguageProvider";
 
 interface BirthdayRecord {
   id: string;
@@ -60,6 +61,7 @@ function formatCountdown(targetIso: string, todayIso: string): string | null {
 
 export default function CommunityBirthdaysPage() {
   const router = useRouter();
+  const { t } = useLanguage();
   const [records, setRecords] = useState<BirthdayRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -149,150 +151,150 @@ export default function CommunityBirthdaysPage() {
 
   return (
     <div className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight text-[#1f1f1f]">
-              <Cake className="h-5 w-5 text-[#0b57d0]" strokeWidth={1.75} />
-              <span>AA Birthdays &amp; Sobriety Milestones</span>
-            </h1>
-            <p className="text-xs text-[#444746]">
-              Celebrating recovery milestones across the fellowship (WIB / Asia-Jakarta time).
-            </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight text-[#1f1f1f]">
+            <Cake className="h-5 w-5 text-[#0b57d0]" strokeWidth={1.75} />
+            <span>{t.birthdays.title}</span>
+          </h1>
+          <p className="text-xs text-[#444746]">
+            {t.birthdays.subtitle}
+          </p>
+        </div>
+      </div>
+
+      {/* Upcoming Milestones This Month (sorted chronologically) */}
+      {upcoming.length > 0 && (
+        <section className="rounded-xl border border-amber-200 bg-amber-50/50 p-4">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-amber-900">
+            {t.birthdays.upcomingThisMonth} ({upcoming.length})
+          </h2>
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            {upcoming.map((u) => {
+              const targetDate = u.upcomingType === "YEARLY" ? u.nextYearlyMilestone : u.nextMonthlyMilestone;
+              const cue = formatCountdown(targetDate, todayIso);
+              return (
+                <div
+                  key={u.id}
+                  className="inline-flex items-center gap-2 rounded-lg border border-amber-200 bg-white px-3 py-1.5 text-xs"
+                >
+                  <span className="font-semibold text-[#1f1f1f]">{u.displayName}</span>
+                  <span className="text-[#444746]">
+                    {u.upcomingType === "YEARLY" ? `Anniversary (${targetDate})` : `Monthly (${targetDate})`}
+                  </span>
+                  {cue && (
+                    <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
+                      {cue}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Search, Sort & Month Filter */}
+      <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <h2 className="text-sm font-bold text-[#1f1f1f]">
+            {t.birthdays.listTitle} ({filtered.length})
+          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative w-full sm:w-56">
+              <Search className="pointer-events-none absolute left-3 top-2 h-4 w-4 text-slate-400" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t.birthdays.searchPlaceholder}
+                className="w-full rounded-lg border border-slate-200 bg-[#f8f9fa] py-1.5 pl-9 pr-3 text-xs text-[#1f1f1f] outline-none focus:border-[#0b57d0]"
+              />
+            </div>
+
+            <select
+              aria-label="Sort sobriety list"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as SortKey)}
+              className="w-fit rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-[#1f1f1f] outline-none focus:border-[#0b57d0]"
+            >
+              <option value="closest">{t.birthdays.sortClosest}</option>
+              <option value="anniversary">{t.birthdays.sortAnniversary}</option>
+              <option value="longest">{t.birthdays.sortLongest}</option>
+              <option value="newest">{t.birthdays.sortNewest}</option>
+              <option value="name">{t.birthdays.sortName}</option>
+            </select>
+
+            <select
+              aria-label="Filter by month"
+              value={monthFilter}
+              onChange={(e) => setMonthFilter(Number(e.target.value))}
+              className="w-fit rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-[#1f1f1f] outline-none focus:border-[#0b57d0]"
+            >
+              <option value={0}>{t.birthdays.allMonths}</option>
+              {MONTH_NAMES.map((name, idx) => (
+                <option key={name} value={idx + 1}>
+                  {name}
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              onClick={() => setMonthFilter((m) => (m === currentWibMonth ? 0 : currentWibMonth))}
+              className={`inline-flex w-fit shrink-0 items-center whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                monthFilter === currentWibMonth
+                  ? "bg-[#0b57d0] text-white"
+                  : "border border-slate-200 bg-white text-[#444746] hover:border-[#0b57d0] hover:text-[#1f1f1f]"
+              }`}
+            >
+              {t.birthdays.thisMonth}
+            </button>
           </div>
         </div>
 
-        {/* Upcoming Milestones This Month (sorted chronologically) */}
-        {upcoming.length > 0 && (
-          <section className="rounded-xl border border-amber-200 bg-amber-50/50 p-4">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-amber-900">
-              Upcoming Milestones This Month ({upcoming.length})
-            </h2>
-            <div className="mt-2.5 flex flex-wrap gap-2">
-              {upcoming.map((u) => {
-                const targetDate = u.upcomingType === "YEARLY" ? u.nextYearlyMilestone : u.nextMonthlyMilestone;
-                const cue = formatCountdown(targetDate, todayIso);
-                return (
-                  <div
-                    key={u.id}
-                    className="inline-flex items-center gap-2 rounded-lg border border-amber-200 bg-white px-3 py-1.5 text-xs"
-                  >
-                    <span className="font-semibold text-[#1f1f1f]">{u.displayName}</span>
-                    <span className="text-[#444746]">
-                      {u.upcomingType === "YEARLY" ? `Anniversary (${targetDate})` : `Monthly (${targetDate})`}
-                    </span>
-                    {cue && (
-                      <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
-                        {cue}
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        )}
-
-        {/* Search, Sort & Month Filter */}
-        <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <h2 className="text-sm font-bold text-[#1f1f1f]">
-              Fellowship Sobriety List ({filtered.length})
-            </h2>
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative w-full sm:w-56">
-                <Search className="pointer-events-none absolute left-3 top-2 h-4 w-4 text-slate-400" />
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search by name or date..."
-                  className="w-full rounded-lg border border-slate-200 bg-[#f8f9fa] py-1.5 pl-9 pr-3 text-xs text-[#1f1f1f] outline-none focus:border-[#0b57d0]"
-                />
-              </div>
-
-              <select
-                aria-label="Sort sobriety list"
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as SortKey)}
-                className="w-fit rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-[#1f1f1f] outline-none focus:border-[#0b57d0]"
-              >
-                <option value="closest">Sort: Closest Upcoming</option>
-                <option value="anniversary">Sort: Next Anniversary</option>
-                <option value="longest">Sort: Longest Sobriety</option>
-                <option value="newest">Sort: Newest First</option>
-                <option value="name">Sort: Name (A–Z)</option>
-              </select>
-
-              <select
-                aria-label="Filter by month"
-                value={monthFilter}
-                onChange={(e) => setMonthFilter(Number(e.target.value))}
-                className="w-fit rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-[#1f1f1f] outline-none focus:border-[#0b57d0]"
-              >
-                <option value={0}>All Months</option>
-                {MONTH_NAMES.map((name, idx) => (
-                  <option key={name} value={idx + 1}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-
+        {monthFilter > 0 && (
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="text-[#444746]">Showing in {MONTH_NAMES[monthFilter - 1]}:</span>
+            {(
+              [
+                ["anniversaries", "Anniversaries"],
+                ["all", "All Milestones"],
+              ] as const
+            ).map(([scopeKey, scopeLabel]) => (
               <button
+                key={scopeKey}
                 type="button"
-                onClick={() => setMonthFilter((m) => (m === currentWibMonth ? 0 : currentWibMonth))}
-                className={`inline-flex w-fit shrink-0 items-center whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  monthFilter === currentWibMonth
-                    ? "bg-[#0b57d0] text-white"
-                    : "border border-slate-200 bg-white text-[#444746] hover:border-[#0b57d0] hover:text-[#1f1f1f]"
+                onClick={() => setMonthScope(scopeKey)}
+                className={`inline-flex w-fit items-center rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                  monthScope === scopeKey
+                    ? "bg-[#e8f0fe] text-[#0b57d0]"
+                    : "border border-slate-200 bg-white text-[#444746]"
                 }`}
               >
-                This Month
+                {scopeLabel}
               </button>
-            </div>
+            ))}
           </div>
+        )}
 
-          {monthFilter > 0 && (
-            <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs">
-              <span className="text-[#444746]">Showing in {MONTH_NAMES[monthFilter - 1]}:</span>
-              {(
-                [
-                  ["anniversaries", "Anniversaries"],
-                  ["all", "All Milestones"],
-                ] as const
-              ).map(([scopeKey, scopeLabel]) => (
-                <button
-                  key={scopeKey}
-                  type="button"
-                  onClick={() => setMonthScope(scopeKey)}
-                  className={`inline-flex w-fit items-center rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
-                    monthScope === scopeKey
-                      ? "bg-[#e8f0fe] text-[#0b57d0]"
-                      : "border border-slate-200 bg-white text-[#444746]"
-                  }`}
-                >
-                  {scopeLabel}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {loading ? (
-            <p className="py-6 text-center text-xs text-[#444746]">Loading milestones...</p>
-          ) : filtered.length === 0 ? (
-            <p className="py-6 text-center text-xs text-[#444746]">No matching records found.</p>
-          ) : (
-            <div className="mt-3 overflow-x-auto">
-              <table className="w-full min-w-[680px] border-collapse text-left text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-[#444746]">
-                    <th className="py-2.5 pr-3">Name</th>
-                    <th className="py-2.5 px-3">Sobriety Date</th>
-                    <th className="py-2.5 px-3">Duration</th>
-                    <th className="py-2.5 px-3">Days Sober</th>
-                    <th className="py-2.5 px-3">Next Monthly</th>
-                    <th className="py-2.5 pl-3">Next Yearly</th>
-                  </tr>
-                </thead>
+        {loading ? (
+          <p className="py-6 text-center text-xs text-[#444746]">{t.birthdays.loading}</p>
+        ) : filtered.length === 0 ? (
+          <p className="py-6 text-center text-xs text-[#444746]">{t.birthdays.empty}</p>
+        ) : (
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full min-w-[680px] border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-[#444746]">
+                  <th className="py-2.5 pr-3">{t.birthdays.colName}</th>
+                  <th className="py-2.5 px-3">{t.birthdays.colDate}</th>
+                  <th className="py-2.5 px-3">{t.birthdays.colDuration}</th>
+                  <th className="py-2.5 px-3">{t.birthdays.colDays}</th>
+                  <th className="py-2.5 px-3">{t.birthdays.colNextMonthly}</th>
+                  <th className="py-2.5 pl-3">{t.birthdays.colNextYearly}</th>
+                </tr>
+              </thead>
                 <tbody className="divide-y divide-slate-100">
                   {filtered.map((r) => {
                     const monthlyCue = formatCountdown(r.nextMonthlyMilestone, todayIso);

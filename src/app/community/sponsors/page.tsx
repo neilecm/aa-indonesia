@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Users } from "lucide-react";
+import { useLanguage } from "@/components/LanguageProvider";
 
 interface SponsorRecord {
   id: string;
@@ -16,6 +16,7 @@ interface SponsorRecord {
 
 export default function CommunitySponsorsPage() {
   const router = useRouter();
+  const { t } = useLanguage();
   const [records, setRecords] = useState<SponsorRecord[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -40,25 +41,21 @@ export default function CommunitySponsorsPage() {
       <div>
         <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight text-[#1f1f1f]">
           <Users className="h-5 w-5 text-[#0b57d0]" strokeWidth={1.75} />
-          <span>Available Sponsors</span>
+          <span>{t.sponsors.title}</span>
         </h1>
         <p className="text-xs text-[#444746]">
-          Members who have volunteered to sponsor newcomers or other members in recovery.
+          {t.sponsors.subtitle}
         </p>
       </div>
 
       <section className="rounded-xl border border-slate-200 bg-white p-5">
         {loading ? (
-          <p className="py-6 text-center text-xs text-[#444746]">Loading sponsors...</p>
+          <p className="py-6 text-center text-xs text-[#444746]">{t.sponsors.loading}</p>
         ) : sponsors.length === 0 ? (
           <div className="py-8 text-center">
-            <p className="text-sm font-semibold text-[#1f1f1f]">No members are marked as available to sponsor yet.</p>
+            <p className="text-sm font-semibold text-[#1f1f1f]">{t.sponsors.emptyTitle}</p>
             <p className="mt-1 text-xs text-[#444746]">
-              Members can opt in under{" "}
-              <Link href="/community/settings" className="font-semibold text-[#0b57d0] hover:underline">
-                Settings
-              </Link>
-              , or an Admin can toggle availability in the Admin panel.
+              {t.sponsors.emptyBody}
             </p>
           </div>
         ) : (
@@ -68,15 +65,15 @@ export default function CommunitySponsorsPage() {
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-bold text-[#1f1f1f]">{s.displayName}</span>
                   <span className="rounded-md bg-[#e8f0fe] px-2 py-0.5 text-[10px] font-semibold text-[#0b57d0]">
-                    Available
+                    {t.sponsors.availableBadge}
                   </span>
                 </div>
                 <p className="mt-1.5 text-[#444746]">
-                  Sobriety: <strong className="text-[#1f1f1f]">{s.durationLabel}</strong> ({s.daysSober.toLocaleString()} days)
+                  {t.sponsors.sobrietyLabel} <strong className="text-[#1f1f1f]">{s.durationLabel}</strong> ({s.daysSober.toLocaleString()} {t.sponsors.daysLabel})
                 </p>
                 {s.homeGroup && (
                   <p className="mt-0.5 text-[#444746]">
-                    Home Group: <strong className="text-[#1f1f1f]">{s.homeGroup}</strong>
+                    {t.sponsors.homeGroupLabel} <strong className="text-[#1f1f1f]">{s.homeGroup}</strong>
                   </p>
                 )}
               </div>

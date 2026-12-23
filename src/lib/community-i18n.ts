@@ -140,6 +140,20 @@ export interface CommunityDict {
     byAuthor: string;
     sharedBy: string;
     deleteBook: string;
+    backToBookshelf: string;
+    readingDiscussion: string;
+    postPlaceholder: string;
+    postButton: string;
+    posting: string;
+    noPosts: string;
+    bookPolls: string;
+    pollQuestionPlaceholder: string;
+    pollOptionsPlaceholder: string;
+    createPoll: string;
+    creatingPoll: string;
+    noPolls: string;
+    voteLabel: string;
+    votesLabel: string;
   };
 }
 
@@ -284,6 +298,20 @@ const EN: CommunityDict = {
     byAuthor: "by",
     sharedBy: "Shared by",
     deleteBook: "Delete",
+    backToBookshelf: "← Back to Bookshelf",
+    readingDiscussion: "Reading Discussion",
+    postPlaceholder: "Share a passage, reflection, or question about this book...",
+    postButton: "Post Note",
+    posting: "Posting...",
+    noPosts: "No reading notes yet. Start the discussion above!",
+    bookPolls: "Book Polls",
+    pollQuestionPlaceholder: "Ask a question about this book...",
+    pollOptionsPlaceholder: "Options (2–4, one per line)",
+    createPoll: "Create Poll",
+    creatingPoll: "Creating...",
+    noPolls: "No polls yet.",
+    voteLabel: "vote",
+    votesLabel: "votes",
   },
 };
 
@@ -428,6 +456,20 @@ const ID: CommunityDict = {
     byAuthor: "oleh",
     sharedBy: "Dibagikan oleh",
     deleteBook: "Hapus",
+    backToBookshelf: "← Kembali ke Rak Buku",
+    readingDiscussion: "Diskusi Bacaan",
+    postPlaceholder: "Bagikan kutipan, refleksi, atau pertanyaan tentang buku ini...",
+    postButton: "Kirim Catatan",
+    posting: "Mengirim...",
+    noPosts: "Belum ada catatan bacaan. Mulai diskusi di atas!",
+    bookPolls: "Jajak Pendapat Buku",
+    pollQuestionPlaceholder: "Ajukan pertanyaan tentang buku ini...",
+    pollOptionsPlaceholder: "Pilihan (2–4, satu per baris)",
+    createPoll: "Buat Jajak Pendapat",
+    creatingPoll: "Membuat...",
+    noPolls: "Belum ada jajak pendapat.",
+    voteLabel: "suara",
+    votesLabel: "suara",
   },
 };
 

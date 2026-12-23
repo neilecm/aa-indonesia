@@ -116,6 +116,9 @@ model User {
   gratitudeSent        GratitudeNote[]     @relation("GratitudeSent")
   gratitudeReceived    GratitudeNote[]     @relation("GratitudeReceived")
   booksShared          BookShare[]
+  bookPosts            BookPost[]
+  bookPolls            BookPoll[]
+  bookPollVotes        BookPollVote[]
   photoAlbums          PhotoAlbum[]
   mediaTagsReceived    MediaTag[]          @relation("MediaTagsReceived")
   mediaTagsCreated     MediaTag[]          @relation("MediaTagsCreated")
@@ -404,8 +407,55 @@ model BookShare {
   imageUrl   String?
   videoUrl   String?
   youtubeUrl String?
-  hidden     Boolean  @default(false)
-  createdAt  DateTime @default(now())
+  hidden     Boolean    @default(false)
+  createdAt  DateTime   @default(now())
+  posts      BookPost[]
+  polls      BookPoll[]
+}
+
+model BookPost {
+  id         String    @id @default(cuid())
+  bookId     String
+  book       BookShare @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  authorId   String
+  author     User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  content    String
+  imageUrl   String?
+  videoUrl   String?
+  youtubeUrl String?
+  createdAt  DateTime  @default(now())
+}
+
+model BookPoll {
+  id        String           @id @default(cuid())
+  bookId    String
+  book      BookShare        @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  creatorId String
+  creator   User             @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  question  String
+  createdAt DateTime         @default(now())
+  options   BookPollOption[]
+  votes     BookPollVote[]
+}
+
+model BookPollOption {
+  id     String         @id @default(cuid())
+  pollId String
+  poll   BookPoll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  label  String
+  votes  BookPollVote[]
+}
+
+model BookPollVote {
+  id       String         @id @default(cuid())
+  pollId   String
+  poll     BookPoll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  optionId String
+  option   BookPollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([pollId, userId])
 }
 
 model BookCategory {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { compressAndUploadMedia } from "@/lib/client-media-compress";
 import { BookOpen, Search } from "@/components/Icons";
@@ -342,13 +343,16 @@ export default function BookshelfPage() {
             {filteredBooks.map((b) => (
               <article
                 key={b.id}
-                className="flex flex-col justify-between rounded-3xl border border-blue-200/80 bg-white p-5"
+                className="flex flex-col justify-between rounded-3xl border border-blue-200/80 bg-white p-5 transition hover:border-[#0b57d0]/40 hover:bg-[#f0f4f9]/40"
               >
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <button
                       type="button"
-                      onClick={() => setSelectedFilter(b.category)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedFilter(b.category);
+                      }}
                       className="rounded-full bg-[#e8f0fe] px-2.5 py-0.5 text-[11px] font-semibold text-[#3b6ea5] hover:bg-blue-100"
                     >
                       {b.category}
@@ -360,7 +364,10 @@ export default function BookshelfPage() {
                       {canDeleteBook(b) && (
                         <button
                           type="button"
-                          onClick={() => deleteBook(b.id)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            deleteBook(b.id);
+                          }}
                           disabled={deletingId === b.id}
                           className="w-fit text-xs font-medium text-red-600 hover:underline disabled:opacity-50"
                         >
@@ -369,19 +376,23 @@ export default function BookshelfPage() {
                       )}
                     </div>
                   </div>
-                  <h3 className="mt-2 text-base font-semibold text-[#1f1f1f]">{b.title}</h3>
-                  <p className="text-xs text-slate-500">
-                    {t.books.byAuthor} {b.authorName} • {t.books.sharedBy}{" "}
-                    <strong>{b.user.displayName}</strong>
-                  </p>
-                  <p className="mt-2.5 text-sm text-[#444746]">{b.reflection}</p>
-                  <MediaRenderer
-                    imageUrl={b.imageUrl}
-                    videoUrl={b.videoUrl}
-                    youtubeUrl={b.youtubeUrl}
-                    alt={b.title}
-                    compact
-                  />
+                  <Link href={`/community/books/${b.id}`} className="block">
+                    <h3 className="mt-2 text-base font-semibold text-[#1f1f1f] hover:text-[#0b57d0]">
+                      {b.title}
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      {t.books.byAuthor} {b.authorName} • {t.books.sharedBy}{" "}
+                      <strong>{b.user.displayName}</strong>
+                    </p>
+                    <p className="mt-2.5 text-sm text-[#444746]">{b.reflection}</p>
+                    <MediaRenderer
+                      imageUrl={b.imageUrl}
+                      videoUrl={b.videoUrl}
+                      youtubeUrl={b.youtubeUrl}
+                      alt={b.title}
+                      compact
+                    />
+                  </Link>
                 </div>
               </article>
             ))}

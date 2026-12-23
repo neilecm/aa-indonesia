@@ -3,8 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { compressAndUploadMedia } from "@/lib/client-media-compress";
-import { MediaAttachmentFields } from "./MediaAttachmentFields";
+import {
+  MediaAttachmentFields,
+  type UploadedMediaResult,
+} from "./MediaAttachmentFields";
 import { MediaRenderer } from "./MediaRenderer";
 import { useLanguage } from "./LanguageProvider";
 
@@ -57,7 +59,9 @@ export function BookDetailClient({
   const [content, setContent] = useState("");
   const [mediaFile, setMediaFile] = useState<File | null>(null);
   const [mediaUrl, setMediaUrl] = useState("");
-  const [uploadStatus, setUploadStatus] = useState("");
+  const [uploadedMedia, setUploadedMedia] =
+    useState<UploadedMediaResult | null>(null);
+  const [isUploadingMedia, setIsUploadingMedia] = useState(false);
   const [postError, setPostError] = useState("");
   const [posting, setPosting] = useState(false);
 
@@ -89,20 +93,14 @@ export function BookDetailClient({
 
   async function handleCreatePost(e: React.FormEvent) {
     e.preventDefault();
+    if (isUploadingMedia) return;
     setPostError("");
-    setUploadStatus("");
     setPosting(true);
     try {
-      let imageUrl: string | undefined;
-      let videoUrl: string | undefined;
-
-      if (mediaFile) {
-        const uploaded = await compressAndUploadMedia(mediaFile, {
-          onStage: setUploadStatus,
-        });
-        if (uploaded.kind === "video") videoUrl = uploaded.url;
-        else imageUrl = uploaded.url;
-      }
+      const imageUrl =
+        uploadedMedia?.kind === "image" ? uploadedMedia.url : undefined;
+      const videoUrl =
+        uploadedMedia?.kind === "video" ? uploadedMedia.url : undefined;
 
       const res = await fetch(`/api/community/books/${book.id}/posts`, {
         method: "POST",
@@ -111,7 +109,7 @@ export function BookDetailClient({
           content,
           imageUrl,
           videoUrl,
-          youtubeUrl: mediaUrl.trim() || undefined,
+          youtubeUrl: uploadedMedia ? undefined : mediaUrl.trim() || undefined,
         }),
       });
       const data = (await res.json()) as { error?: string };
@@ -122,10 +120,10 @@ export function BookDetailClient({
       setContent("");
       setMediaFile(null);
       setMediaUrl("");
-      setUploadStatus("");
+      setUploadedMedia(null);
       router.refresh();
     } catch (err) {
-      setPostError(err instanceof Error ? err.message : "Upload failed.");
+      setPostError(err instanceof Error ? err.message : "Failed to post note.");
     } finally {
       setPosting(false);
     }
@@ -268,16 +266,22 @@ export function BookDetailClient({
               onFileChange={setMediaFile}
               url={mediaUrl}
               onUrlChange={setMediaUrl}
-              statusText={uploadStatus}
               errorText={postError}
+              uploadedMedia={uploadedMedia}
+              onUploadedChange={setUploadedMedia}
+              onUploadingChange={setIsUploadingMedia}
               compact
             />
             <button
               type="submit"
-              disabled={posting}
+              disabled={posting || isUploadingMedia}
               className="inline-flex w-fit items-center rounded-xl bg-[#0b57d0] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#0842a0] disabled:opacity-50"
             >
-              {posting ? t.books.posting : t.books.postButton}
+              {isUploadingMedia
+                ? t.media.uploadingMedia
+                : posting
+                  ? t.books.posting
+                  : t.books.postButton}
             </button>
           </form>
 

@@ -162,6 +162,7 @@ export default function AlbumsPage() {
 
       const data = (await res.json()) as { error?: string; albumId?: string };
       if (!res.ok) {
+        setStatusText("");
         setError(data.error || "Album upload failed.");
         return;
       }
@@ -178,6 +179,7 @@ export default function AlbumsPage() {
       setStatusText("");
       await load();
     } catch (err) {
+      setStatusText("");
       setError(err instanceof Error ? err.message : "Upload failed.");
     } finally {
       setUploading(false);

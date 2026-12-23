@@ -1,35 +1,35 @@
 "use client";
 
 import { useState } from "react";
-import { compressAndUploadMedia } from "@/lib/client-media-compress";
-import { MediaAttachmentFields } from "./MediaAttachmentFields";
+import {
+  MediaAttachmentFields,
+  type UploadedMediaResult,
+} from "./MediaAttachmentFields";
+import { useLanguage } from "./LanguageProvider";
 
 export function SendGratitudeForm({ recipientId }: { recipientId: string }) {
+  const { t } = useLanguage();
   const [body, setBody] = useState("");
   const [mediaFile, setMediaFile] = useState<File | null>(null);
   const [mediaUrl, setMediaUrl] = useState("");
-  const [statusText, setStatusText] = useState("");
+  const [uploadedMedia, setUploadedMedia] =
+    useState<UploadedMediaResult | null>(null);
+  const [isUploadingMedia, setIsUploadingMedia] = useState(false);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [sent, setSent] = useState(false);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (isUploadingMedia) return;
     setError("");
-    setStatusText("");
     setSent(false);
     setSaving(true);
     try {
-      let imageUrl: string | undefined;
-      let videoUrl: string | undefined;
-
-      if (mediaFile) {
-        const uploaded = await compressAndUploadMedia(mediaFile, {
-          onStage: setStatusText,
-        });
-        if (uploaded.kind === "video") videoUrl = uploaded.url;
-        else imageUrl = uploaded.url;
-      }
+      const imageUrl =
+        uploadedMedia?.kind === "image" ? uploadedMedia.url : undefined;
+      const videoUrl =
+        uploadedMedia?.kind === "video" ? uploadedMedia.url : undefined;
 
       const res = await fetch("/api/community/gratitude", {
         method: "POST",
@@ -39,7 +39,7 @@ export function SendGratitudeForm({ recipientId }: { recipientId: string }) {
           body,
           imageUrl,
           videoUrl,
-          youtubeUrl: mediaUrl.trim() || undefined,
+          youtubeUrl: uploadedMedia ? undefined : mediaUrl.trim() || undefined,
         }),
       });
       const data = (await res.json()) as { error?: string };
@@ -50,10 +50,12 @@ export function SendGratitudeForm({ recipientId }: { recipientId: string }) {
       setBody("");
       setMediaFile(null);
       setMediaUrl("");
-      setStatusText("");
+      setUploadedMedia(null);
       setSent(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload failed.");
+      setError(
+        err instanceof Error ? err.message : "Failed to send gratitude note."
+      );
     } finally {
       setSaving(false);
     }
@@ -74,20 +76,25 @@ export function SendGratitudeForm({ recipientId }: { recipientId: string }) {
         onFileChange={setMediaFile}
         url={mediaUrl}
         onUrlChange={setMediaUrl}
-        statusText={statusText}
         errorText={error}
         compact
         uploadLabel="Attach Image / Video"
-        urlPlaceholder="Optional Image/Video/YouTube URL"
+        uploadedMedia={uploadedMedia}
+        onUploadedChange={setUploadedMedia}
+        onUploadingChange={setIsUploadingMedia}
         testIdPrefix="gratitude-media"
       />
       <div className="flex items-center gap-3">
         <button
           type="submit"
-          disabled={saving}
+          disabled={saving || isUploadingMedia}
           className="rounded-lg bg-[#d9468f] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
         >
-          {saving ? "Compressing & Sending..." : "Send Gratitude Note"}
+          {isUploadingMedia
+            ? t.media.uploadingMedia
+            : saving
+              ? "Sending..."
+              : "Send Gratitude Note"}
         </button>
         {sent && (
           <span className="text-xs font-semibold text-emerald-700">

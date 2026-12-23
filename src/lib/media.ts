@@ -86,7 +86,7 @@ export function classifyMediaUrl(rawUrl: string | undefined | null): {
       imageUrl: null,
       videoUrl: null,
       youtubeUrl: null,
-      error: "Please enter a valid URL or upload an image/video file.",
+      error: "Please enter a valid https:// URL or upload an image/video file.",
     };
   }
 }
@@ -105,20 +105,30 @@ export function resolveMediaAttachments(input: {
   youtubeUrl: string | null;
   error?: string;
 } {
-  const classified = classifyMediaUrl(input.youtubeUrl);
-  if (classified.error) {
-    return classified;
-  }
-
   const uploadedImage =
     input.imageUrl?.startsWith("/api/media/") || input.imageUrl?.startsWith("/uploads/")
       ? input.imageUrl
       : null;
   const uploadedVideo = input.videoUrl?.startsWith("/api/media/") ? input.videoUrl : null;
 
+  const classified = classifyMediaUrl(input.youtubeUrl);
+
+  // When an uploaded file is present, prioritize it and ignore any conflicting/invalid URL text.
+  if (uploadedImage || uploadedVideo) {
+    return {
+      imageUrl: uploadedImage,
+      videoUrl: uploadedVideo,
+      youtubeUrl: classified.error ? null : classified.youtubeUrl,
+    };
+  }
+
+  if (classified.error) {
+    return classified;
+  }
+
   return {
-    imageUrl: uploadedImage ?? classified.imageUrl,
-    videoUrl: uploadedVideo ?? classified.videoUrl,
+    imageUrl: classified.imageUrl,
+    videoUrl: classified.videoUrl,
     youtubeUrl: classified.youtubeUrl,
   };
 }

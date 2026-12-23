@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { compressAndUploadMedia } from "@/lib/client-media-compress";
-import { MediaAttachmentFields } from "./MediaAttachmentFields";
+import {
+  MediaAttachmentFields,
+  type UploadedMediaResult,
+} from "./MediaAttachmentFields";
 import { MediaRenderer } from "./MediaRenderer";
 import { MemberTagPicker } from "./MemberTagPicker";
 import { useLanguage } from "./LanguageProvider";
@@ -31,28 +33,24 @@ export function ScrapWallClient({
   const [caption, setCaption] = useState("");
   const [youtubeUrl, setYoutubeUrl] = useState("");
   const [mediaFile, setMediaFile] = useState<File | null>(null);
+  const [uploadedMedia, setUploadedMedia] =
+    useState<UploadedMediaResult | null>(null);
+  const [isUploadingMedia, setIsUploadingMedia] = useState(false);
   const [showMedia, setShowMedia] = useState(false);
   const [taggedUserIds, setTaggedUserIds] = useState<string[]>([]);
-  const [statusText, setStatusText] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
   async function postScrap(e: React.FormEvent) {
     e.preventDefault();
+    if (isUploadingMedia) return;
     setError("");
-    setStatusText("");
     setSaving(true);
     try {
-      let imageUrl: string | undefined;
-      let videoUrl: string | undefined;
-
-      if (mediaFile) {
-        const uploaded = await compressAndUploadMedia(mediaFile, {
-          onStage: setStatusText,
-        });
-        if (uploaded.kind === "video") videoUrl = uploaded.url;
-        else imageUrl = uploaded.url;
-      }
+      const imageUrl =
+        uploadedMedia?.kind === "image" ? uploadedMedia.url : undefined;
+      const videoUrl =
+        uploadedMedia?.kind === "video" ? uploadedMedia.url : undefined;
 
       const fullBody = caption.trim() ? `${body.trim()}\n${caption.trim()}` : body.trim();
 
@@ -64,7 +62,7 @@ export function ScrapWallClient({
           body: fullBody,
           imageUrl,
           videoUrl,
-          youtubeUrl: youtubeUrl.trim() || undefined,
+          youtubeUrl: uploadedMedia ? undefined : youtubeUrl.trim() || undefined,
           taggedUserIds: taggedUserIds.length > 0 ? taggedUserIds : undefined,
         }),
       });
@@ -77,11 +75,11 @@ export function ScrapWallClient({
       setCaption("");
       setYoutubeUrl("");
       setMediaFile(null);
+      setUploadedMedia(null);
       setTaggedUserIds([]);
-      setStatusText("");
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload failed.");
+      setError(err instanceof Error ? err.message : "Failed to post scrap.");
     } finally {
       setSaving(false);
     }
@@ -120,14 +118,14 @@ export function ScrapWallClient({
               onFileChange={setMediaFile}
               url={youtubeUrl}
               onUrlChange={setYoutubeUrl}
-              statusText={statusText}
               errorText={error}
+              uploadedMedia={uploadedMedia}
+              onUploadedChange={setUploadedMedia}
+              onUploadingChange={setIsUploadingMedia}
               compact
-              uploadLabel="Upload Image / Video"
-              urlPlaceholder="Or paste Image / Video / YouTube URL"
             />
 
-            {(mediaFile || youtubeUrl.trim()) && (
+            {(mediaFile || uploadedMedia || youtubeUrl.trim()) && (
               <MemberTagPicker selectedIds={taggedUserIds} onChange={setTaggedUserIds} compact />
             )}
 
@@ -151,10 +149,14 @@ export function ScrapWallClient({
 
           <button
             type="submit"
-            disabled={saving}
+            disabled={saving || isUploadingMedia}
             className="rounded-full bg-[#0b57d0] px-5 py-1.5 text-xs font-semibold text-white hover:bg-[#0842a0] disabled:opacity-50"
           >
-            {saving ? t.home.posting : t.home.postScrap}
+            {isUploadingMedia
+              ? t.media.uploadingMedia
+              : saving
+                ? t.home.posting
+                : t.home.postScrap}
           </button>
         </div>
       </form>

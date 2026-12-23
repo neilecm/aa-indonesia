@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { compressAndUploadMedia } from "@/lib/client-media-compress";
 import { DAYS_EN } from "@/lib/i18n";
 import { buildWhatsAppShareUrl, formatMeetingWhatsAppText } from "@/lib/whatsapp";
 import { normalizeZoomJoinUrl } from "@/lib/zoom";
@@ -11,7 +10,10 @@ import { JoinZoomButton } from "./JoinZoomButton";
 import { LanguageSelector } from "./LanguageSelector";
 import { useLanguage } from "./LanguageProvider";
 import { MapPinPicker } from "./MapPinPicker";
-import { MediaAttachmentFields } from "./MediaAttachmentFields";
+import {
+  MediaAttachmentFields,
+  type UploadedMediaResult,
+} from "./MediaAttachmentFields";
 
 const CITY_LABELS: Record<string, string> = {
   jakarta: "Jakarta",
@@ -132,7 +134,9 @@ export function MeetingManagerClient({
   const [mediaUrl, setMediaUrl] = useState("");
   const [existingImageUrl, setExistingImageUrl] = useState<string | null>(null);
   const [existingVideoUrl, setExistingVideoUrl] = useState<string | null>(null);
-  const [mediaStatus, setMediaStatus] = useState("");
+  const [uploadedMedia, setUploadedMedia] =
+    useState<UploadedMediaResult | null>(null);
+  const [isUploadingMedia, setIsUploadingMedia] = useState(false);
   const [waPreview, setWaPreview] = useState<{ text: string; url: string } | null>(null);
   const [statusMsg, setStatusMsg] = useState("");
 
@@ -160,6 +164,7 @@ export function MeetingManagerClient({
     setExistingVideoUrl(m.videoUrl ?? null);
     setMediaUrl(m.youtubeUrl || (!m.imageUrl && !m.videoUrl ? "" : ""));
     setMediaFile(null);
+    setUploadedMedia(null);
     setIsPaused(m.isPaused);
     setPauseReason(m.pauseReason || "");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -181,38 +186,30 @@ export function MeetingManagerClient({
     setMediaUrl("");
     setExistingImageUrl(null);
     setExistingVideoUrl(null);
-    setMediaStatus("");
+    setUploadedMedia(null);
     setIsPaused(false);
     setPauseReason("");
   }
 
   async function saveMeeting(e: React.FormEvent) {
     e.preventDefault();
+    if (isUploadingMedia) return;
     setStatusMsg("");
-    setMediaStatus("");
 
     let imageUrl = existingImageUrl;
     let videoUrl = existingVideoUrl;
 
-    try {
-      if (mediaFile) {
-        const uploaded = await compressAndUploadMedia(mediaFile, {
-          onStage: setMediaStatus,
-        });
-        if (uploaded.kind === "video") {
-          videoUrl = uploaded.url;
-          imageUrl = null;
-        } else {
-          imageUrl = uploaded.url;
-          videoUrl = null;
-        }
-      } else if (mediaUrl.trim()) {
+    if (uploadedMedia) {
+      if (uploadedMedia.kind === "video") {
+        videoUrl = uploadedMedia.url;
         imageUrl = null;
+      } else {
+        imageUrl = uploadedMedia.url;
         videoUrl = null;
       }
-    } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : "Media upload failed.");
-      return;
+    } else if (mediaUrl.trim()) {
+      imageUrl = null;
+      videoUrl = null;
     }
 
     const payload = {
@@ -603,9 +600,10 @@ export function MeetingManagerClient({
                   onFileChange={setMediaFile}
                   url={mediaUrl}
                   onUrlChange={setMediaUrl}
-                  statusText={mediaStatus}
                   uploadLabel="Meeting Flyer Image / Venue Video"
-                  urlPlaceholder="Optional Venue Image / Video / YouTube URL"
+                  uploadedMedia={uploadedMedia}
+                  onUploadedChange={setUploadedMedia}
+                  onUploadingChange={setIsUploadingMedia}
                   testIdPrefix="meeting-media"
                 />
               </div>
@@ -631,9 +629,14 @@ export function MeetingManagerClient({
 
               <button
                 type="submit"
-                className="inline-flex w-fit shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-[#0b57d0] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0842a0]"
+                disabled={isUploadingMedia}
+                className="inline-flex w-fit shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-[#0b57d0] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0842a0] disabled:opacity-50"
               >
-                {editingId ? "Save Changes & Generate WhatsApp Post" : "Create Meeting"}
+                {isUploadingMedia
+                  ? t.media.uploadingMedia
+                  : editingId
+                    ? "Save Changes & Generate WhatsApp Post"
+                    : "Create Meeting"}
               </button>
             </form>
           )}

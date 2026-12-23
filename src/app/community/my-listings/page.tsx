@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { JoinZoomButton } from "@/components/JoinZoomButton";
 import { MapPinPicker } from "@/components/MapPinPicker";
-import { MediaAttachmentFields } from "@/components/MediaAttachmentFields";
+import {
+  MediaAttachmentFields,
+  type UploadedMediaResult,
+} from "@/components/MediaAttachmentFields";
 import { COUNTRY_OPTIONS, CountryFlag, LanguagePills } from "@/components/CountryFlag";
 import { LanguageSelector } from "@/components/LanguageSelector";
-import { compressAndUploadMedia } from "@/lib/client-media-compress";
 import { STALE_LISTING_DAYS } from "@/lib/listings";
 
 function getExpiryBadge(lastConfirmedAt: string): string | null {
@@ -129,7 +131,9 @@ export default function MyListingsPage() {
   const [newRegion, setNewRegion] = useState("");
   const [m, setM] = useState(EMPTY_MEETING);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
-  const [uploadStatus, setUploadStatus] = useState("");
+  const [uploadedMedia, setUploadedMedia] =
+    useState<UploadedMediaResult | null>(null);
+  const [isUploadingMedia, setIsUploadingMedia] = useState(false);
   const [editingMeetingId, setEditingMeetingId] = useState<string | null>(null);
 
   const [c, setC] = useState(EMPTY_CONTACT);
@@ -170,18 +174,9 @@ export default function MyListingsPage() {
 
   async function saveMeeting(e: React.FormEvent) {
     e.preventDefault();
-    let finalImageUrl = m.imageUrl.trim() || undefined;
-    if (photoFile) {
-      setUploadStatus(lang === "id" ? "Mengunggah foto..." : "Compressing and uploading photo...");
-      try {
-        const up = await compressAndUploadMedia(photoFile);
-        finalImageUrl = up.url;
-      } catch (err) {
-        setUploadStatus("");
-        return setMsg(err instanceof Error ? err.message : "Photo upload failed.");
-      }
-      setUploadStatus("");
-    }
+    if (isUploadingMedia) return;
+    const finalImageUrl =
+      uploadedMedia?.url || m.imageUrl.trim() || undefined;
 
     const parsedLat = m.lat.trim() !== "" && !Number.isNaN(Number(m.lat)) ? Number(m.lat) : null;
     const parsedLng = m.lng.trim() !== "" && !Number.isNaN(Number(m.lng)) ? Number(m.lng) : null;
@@ -217,12 +212,14 @@ export default function MyListingsPage() {
     setEditingMeetingId(null);
     setM(EMPTY_MEETING);
     setPhotoFile(null);
+    setUploadedMedia(null);
     await load();
   }
 
   function startEditMeeting(x: MyMeeting) {
     setEditingMeetingId(x.id);
     setPhotoFile(null);
+    setUploadedMedia(null);
     setM({
       title: x.title,
       city: x.city,
@@ -483,17 +480,20 @@ export default function MyListingsPage() {
               onFileChange={setPhotoFile}
               url={m.imageUrl}
               onUrlChange={(val) => setM({ ...m, imageUrl: val })}
-              statusText={uploadStatus}
               uploadLabel={lang === "id" ? "Unggah foto tempat (opsional)" : "Upload venue photo (optional)"}
-              urlPlaceholder={lang === "id" ? "Atau tempel URL foto" : "Or paste image URL"}
+              uploadedMedia={uploadedMedia}
+              onUploadedChange={setUploadedMedia}
+              onUploadingChange={setIsUploadingMedia}
               compact
             />
           </div>
           <div className="sm:col-span-2">
-            <button className={btn} data-testid="add-meeting">
-              {editingMeetingId
-                ? lang === "id" ? "Simpan perubahan" : "Save changes"
-                : lang === "id" ? "Terbitkan pertemuan" : "Publish meeting"}
+            <button className={btn} data-testid="add-meeting" disabled={isUploadingMedia}>
+              {isUploadingMedia
+                ? lang === "id" ? "Mengunggah media..." : "Uploading media..."
+                : editingMeetingId
+                  ? lang === "id" ? "Simpan perubahan" : "Save changes"
+                  : lang === "id" ? "Terbitkan pertemuan" : "Publish meeting"}
             </button>
           </div>
         </form>

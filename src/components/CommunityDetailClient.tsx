@@ -2,11 +2,14 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { compressAndUploadMedia } from "@/lib/client-media-compress";
 import { Pin } from "./Icons";
-import { MediaAttachmentFields } from "./MediaAttachmentFields";
+import {
+  MediaAttachmentFields,
+  type UploadedMediaResult,
+} from "./MediaAttachmentFields";
 import { MediaRenderer } from "./MediaRenderer";
 import { MemberTagPicker } from "./MemberTagPicker";
+import { useLanguage } from "./LanguageProvider";
 
 export function CommunityDetailClient({
   communityId,
@@ -44,39 +47,41 @@ export function CommunityDetailClient({
   }[];
 }) {
   const router = useRouter();
+  const { t } = useLanguage();
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [youtubeUrl, setYoutubeUrl] = useState("");
   const [mediaFile, setMediaFile] = useState<File | null>(null);
+  const [topicUploaded, setTopicUploaded] =
+    useState<UploadedMediaResult | null>(null);
+  const [isTopicUploading, setIsTopicUploading] = useState(false);
   const [taggedUserIds, setTaggedUserIds] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
-  const [uploadStatus, setUploadStatus] = useState("");
   const [topicError, setTopicError] = useState("");
   const [pollQuestion, setPollQuestion] = useState("");
   const [pollOptionsText, setPollOptionsText] = useState("");
   const [replyText, setReplyText] = useState<Record<string, string>>({});
   const [replyFile, setReplyFile] = useState<Record<string, File | null>>({});
   const [replyUrl, setReplyUrl] = useState<Record<string, string>>({});
-  const [replyStatus, setReplyStatus] = useState<Record<string, string>>({});
+  const [replyUploaded, setReplyUploaded] = useState<
+    Record<string, UploadedMediaResult | null>
+  >({});
+  const [replyUploading, setReplyUploading] = useState<Record<string, boolean>>(
+    {}
+  );
   const [replyError, setReplyError] = useState<Record<string, string>>({});
   const [replyBusy, setReplyBusy] = useState<Record<string, boolean>>({});
 
   async function createTopic(e: React.FormEvent) {
     e.preventDefault();
+    if (isTopicUploading) return;
     setTopicError("");
-    setUploadStatus("");
     setUploading(true);
     try {
-      let imageUrl: string | undefined;
-      let videoUrl: string | undefined;
-
-      if (mediaFile) {
-        const uploaded = await compressAndUploadMedia(mediaFile, {
-          onStage: setUploadStatus,
-        });
-        if (uploaded.kind === "video") videoUrl = uploaded.url;
-        else imageUrl = uploaded.url;
-      }
+      const imageUrl =
+        topicUploaded?.kind === "image" ? topicUploaded.url : undefined;
+      const videoUrl =
+        topicUploaded?.kind === "video" ? topicUploaded.url : undefined;
 
       const res = await fetch(`/api/community/groups/${communityId}/topics`, {
         method: "POST",
@@ -86,7 +91,7 @@ export function CommunityDetailClient({
           body,
           imageUrl,
           videoUrl,
-          youtubeUrl: youtubeUrl || undefined,
+          youtubeUrl: topicUploaded ? undefined : youtubeUrl || undefined,
           taggedUserIds: taggedUserIds.length > 0 ? taggedUserIds : undefined,
         }),
       });
@@ -99,11 +104,11 @@ export function CommunityDetailClient({
       setBody("");
       setYoutubeUrl("");
       setMediaFile(null);
+      setTopicUploaded(null);
       setTaggedUserIds([]);
-      setUploadStatus("");
       router.refresh();
     } catch (err) {
-      setTopicError(err instanceof Error ? err.message : "Upload failed.");
+      setTopicError(err instanceof Error ? err.message : "Failed to post topic.");
     } finally {
       setUploading(false);
     }
@@ -137,25 +142,20 @@ export function CommunityDetailClient({
   }
 
   async function replyTopic(topicId: string) {
+    if (replyUploading[topicId]) return;
     const text = replyText[topicId]?.trim() || "";
-    const file = replyFile[topicId] ?? null;
+    const uploaded = replyUploaded[topicId] ?? null;
     const url = replyUrl[topicId]?.trim() || "";
-    if (!text && !file && !url) return;
+    if (!text && !uploaded && !url) return;
 
     setReplyError((prev) => ({ ...prev, [topicId]: "" }));
     setReplyBusy((prev) => ({ ...prev, [topicId]: true }));
 
     try {
-      let imageUrl: string | undefined;
-      let videoUrl: string | undefined;
-
-      if (file) {
-        const uploaded = await compressAndUploadMedia(file, {
-          onStage: (msg) => setReplyStatus((prev) => ({ ...prev, [topicId]: msg })),
-        });
-        if (uploaded.kind === "video") videoUrl = uploaded.url;
-        else imageUrl = uploaded.url;
-      }
+      const imageUrl =
+        uploaded?.kind === "image" ? uploaded.url : undefined;
+      const videoUrl =
+        uploaded?.kind === "video" ? uploaded.url : undefined;
 
       const res = await fetch(`/api/community/topics/${topicId}/replies`, {
         method: "POST",
@@ -164,7 +164,7 @@ export function CommunityDetailClient({
           body: text,
           imageUrl,
           videoUrl,
-          youtubeUrl: url || undefined,
+          youtubeUrl: uploaded ? undefined : url || undefined,
         }),
       });
       const data = (await res.json()) as { error?: string };
@@ -176,12 +176,12 @@ export function CommunityDetailClient({
       setReplyText((prev) => ({ ...prev, [topicId]: "" }));
       setReplyFile((prev) => ({ ...prev, [topicId]: null }));
       setReplyUrl((prev) => ({ ...prev, [topicId]: "" }));
-      setReplyStatus((prev) => ({ ...prev, [topicId]: "" }));
+      setReplyUploaded((prev) => ({ ...prev, [topicId]: null }));
       router.refresh();
     } catch (err) {
       setReplyError((prev) => ({
         ...prev,
-        [topicId]: err instanceof Error ? err.message : "Upload failed.",
+        [topicId]: err instanceof Error ? err.message : "Failed to post reply.",
       }));
     } finally {
       setReplyBusy((prev) => ({ ...prev, [topicId]: false }));
@@ -228,21 +228,26 @@ export function CommunityDetailClient({
             onFileChange={setMediaFile}
             url={youtubeUrl}
             onUrlChange={setYoutubeUrl}
-            statusText={uploadStatus}
             errorText={topicError}
             uploadLabel="Upload Image or Video (MP4/WebM)"
-            urlPlaceholder="Or paste Image / Video / YouTube URL"
+            uploadedMedia={topicUploaded}
+            onUploadedChange={setTopicUploaded}
+            onUploadingChange={setIsTopicUploading}
             testIdPrefix="topic-media"
           />
-          {(mediaFile || youtubeUrl.trim()) && (
+          {(mediaFile || topicUploaded || youtubeUrl.trim()) && (
             <MemberTagPicker selectedIds={taggedUserIds} onChange={setTaggedUserIds} compact />
           )}
           <button
             type="submit"
-            disabled={uploading}
+            disabled={uploading || isTopicUploading}
             className="rounded-full bg-[#3b6ea5] px-5 py-2 text-xs font-semibold text-white hover:bg-blue-900 disabled:opacity-50"
           >
-            {uploading ? "Compressing & Posting..." : "Post Topic"}
+            {isTopicUploading
+              ? t.media.uploadingMedia
+              : uploading
+                ? "Posting..."
+                : "Post Topic"}
           </button>
         </form>
 
@@ -317,11 +322,15 @@ export function CommunityDetailClient({
                     />
                     <button
                       type="button"
-                      disabled={Boolean(replyBusy[topic.id])}
+                      disabled={Boolean(replyBusy[topic.id]) || Boolean(replyUploading[topic.id])}
                       onClick={() => replyTopic(topic.id)}
                       className="rounded-full bg-[#3b6ea5] px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
                     >
-                      {replyBusy[topic.id] ? "Sending..." : "Reply"}
+                      {replyUploading[topic.id]
+                        ? t.media.uploadingMedia
+                        : replyBusy[topic.id]
+                          ? "Sending..."
+                          : "Reply"}
                     </button>
                   </div>
                   <MediaAttachmentFields
@@ -329,11 +338,16 @@ export function CommunityDetailClient({
                     onFileChange={(f) => setReplyFile((prev) => ({ ...prev, [topic.id]: f }))}
                     url={replyUrl[topic.id] || ""}
                     onUrlChange={(u) => setReplyUrl((prev) => ({ ...prev, [topic.id]: u }))}
-                    statusText={replyStatus[topic.id]}
                     errorText={replyError[topic.id]}
                     compact
                     uploadLabel="Attach Image / Video"
-                    urlPlaceholder="Or paste reply Image/Video/YouTube URL"
+                    uploadedMedia={replyUploaded[topic.id] ?? null}
+                    onUploadedChange={(m) =>
+                      setReplyUploaded((prev) => ({ ...prev, [topic.id]: m }))
+                    }
+                    onUploadingChange={(u) =>
+                      setReplyUploading((prev) => ({ ...prev, [topic.id]: u }))
+                    }
                     testIdPrefix={`reply-media-${topic.id}`}
                   />
                 </div>

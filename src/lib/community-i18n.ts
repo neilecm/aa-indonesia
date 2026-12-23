@@ -155,6 +155,15 @@ export interface CommunityDict {
     voteLabel: string;
     votesLabel: string;
   };
+  media: {
+    uploadLabel: string;
+    urlPlaceholder: string;
+    uploadingFile: string;
+    uploadingMedia: string;
+    uploaded: string;
+    invalidUrl: string;
+    clear: string;
+  };
 }
 
 const EN: CommunityDict = {
@@ -313,6 +322,15 @@ const EN: CommunityDict = {
     voteLabel: "vote",
     votesLabel: "votes",
   },
+  media: {
+    uploadLabel: "Upload Image or Video",
+    urlPlaceholder: "Or paste image/video URL (https://...)",
+    uploadingFile: "Uploading file… please wait",
+    uploadingMedia: "Uploading media...",
+    uploaded: "Uploaded",
+    invalidUrl: "Please enter a valid https:// URL or upload an image/video file.",
+    clear: "Clear",
+  },
 };
 
 const ID: CommunityDict = {
@@ -470,6 +488,15 @@ const ID: CommunityDict = {
     noPolls: "Belum ada jajak pendapat.",
     voteLabel: "suara",
     votesLabel: "suara",
+  },
+  media: {
+    uploadLabel: "Unggah Gambar atau Video",
+    urlPlaceholder: "Atau tempel URL gambar/video (https://...)",
+    uploadingFile: "Mengunggah file… mohon tunggu",
+    uploadingMedia: "Mengunggah media...",
+    uploaded: "Terunggah",
+    invalidUrl: "Masukkan URL https:// yang valid atau unggah file gambar/video.",
+    clear: "Hapus",
   },
 };
 

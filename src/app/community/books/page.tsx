@@ -3,9 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { compressAndUploadMedia } from "@/lib/client-media-compress";
 import { BookOpen, Search } from "@/components/Icons";
-import { MediaAttachmentFields } from "@/components/MediaAttachmentFields";
+import {
+  MediaAttachmentFields,
+  type UploadedMediaResult,
+} from "@/components/MediaAttachmentFields";
 import { MediaRenderer } from "@/components/MediaRenderer";
 import { useLanguage } from "@/components/LanguageProvider";
 
@@ -55,7 +57,9 @@ export default function BookshelfPage() {
   const [rating, setRating] = useState(5);
   const [mediaFile, setMediaFile] = useState<File | null>(null);
   const [mediaUrl, setMediaUrl] = useState("");
-  const [statusText, setStatusText] = useState("");
+  const [uploadedMedia, setUploadedMedia] =
+    useState<UploadedMediaResult | null>(null);
+  const [isUploadingMedia, setIsUploadingMedia] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -98,8 +102,8 @@ export default function BookshelfPage() {
 
   async function shareBook(e: React.FormEvent) {
     e.preventDefault();
+    if (isUploadingMedia) return;
     setError("");
-    setStatusText("");
 
     const chosenCategory =
       categorySelect === CUSTOM_CATEGORY_VALUE ? customCategory.trim() : categorySelect;
@@ -110,16 +114,10 @@ export default function BookshelfPage() {
 
     setSubmitting(true);
     try {
-      let imageUrl: string | undefined;
-      let videoUrl: string | undefined;
-
-      if (mediaFile) {
-        const uploaded = await compressAndUploadMedia(mediaFile, {
-          onStage: setStatusText,
-        });
-        if (uploaded.kind === "video") videoUrl = uploaded.url;
-        else imageUrl = uploaded.url;
-      }
+      const imageUrl =
+        uploadedMedia?.kind === "image" ? uploadedMedia.url : undefined;
+      const videoUrl =
+        uploadedMedia?.kind === "video" ? uploadedMedia.url : undefined;
 
       const res = await fetch("/api/community/books", {
         method: "POST",
@@ -132,7 +130,7 @@ export default function BookshelfPage() {
           rating,
           imageUrl,
           videoUrl,
-          youtubeUrl: mediaUrl.trim() || undefined,
+          youtubeUrl: uploadedMedia ? undefined : mediaUrl.trim() || undefined,
         }),
       });
       const data = (await res.json()) as {
@@ -154,10 +152,10 @@ export default function BookshelfPage() {
       setReflection("");
       setMediaFile(null);
       setMediaUrl("");
-      setStatusText("");
+      setUploadedMedia(null);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload failed.");
+      setError(err instanceof Error ? err.message : "Failed to share book.");
     } finally {
       setSubmitting(false);
     }
@@ -267,20 +265,25 @@ export default function BookshelfPage() {
           onFileChange={setMediaFile}
           url={mediaUrl}
           onUrlChange={setMediaUrl}
-          statusText={statusText}
           errorText={error}
           uploadLabel={t.books.uploadLabel}
-          urlPlaceholder={t.books.urlPlaceholder}
+          uploadedMedia={uploadedMedia}
+          onUploadedChange={setUploadedMedia}
+          onUploadingChange={setIsUploadingMedia}
           testIdPrefix="book-media"
           stacked
         />
 
         <button
           type="submit"
-          disabled={submitting}
+          disabled={submitting || isUploadingMedia}
           className="w-full rounded-full bg-[#3b6ea5] py-2.5 text-xs font-semibold text-white transition hover:bg-blue-900 disabled:opacity-50"
         >
-          {submitting ? t.books.submitting : t.books.submit}
+          {isUploadingMedia
+            ? t.media.uploadingMedia
+            : submitting
+              ? t.books.submitting
+              : t.books.submit}
         </button>
       </form>
 

@@ -3,11 +3,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { compressAndUploadMedia } from "@/lib/client-media-compress";
 import type { KademliaNodeStatus } from "@/lib/kademlia";
 import { CommunityGlyph, Server, Trash2 } from "./Icons";
-import { MediaAttachmentFields } from "./MediaAttachmentFields";
+import {
+  MediaAttachmentFields,
+  type UploadedMediaResult,
+} from "./MediaAttachmentFields";
 import { MediaRenderer } from "./MediaRenderer";
+import { useLanguage } from "./LanguageProvider";
 
 export function CommunitiesClient({
   communities,
@@ -31,12 +34,15 @@ export function CommunitiesClient({
   kademliaNodes?: KademliaNodeStatus[];
 }) {
   const router = useRouter();
+  const { t } = useLanguage();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState("Fellowship");
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [coverUrl, setCoverUrl] = useState("");
-  const [uploadStatus, setUploadStatus] = useState("");
+  const [uploadedMedia, setUploadedMedia] =
+    useState<UploadedMediaResult | null>(null);
+  const [isUploadingMedia, setIsUploadingMedia] = useState(false);
   const [createError, setCreateError] = useState("");
   const [creating, setCreating] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -69,20 +75,14 @@ export function CommunitiesClient({
 
   async function createCommunity(e: React.FormEvent) {
     e.preventDefault();
+    if (isUploadingMedia) return;
     setCreateError("");
-    setUploadStatus("");
     setCreating(true);
     try {
-      let imageUrl: string | undefined;
-      let videoUrl: string | undefined;
-
-      if (coverFile) {
-        const uploaded = await compressAndUploadMedia(coverFile, {
-          onStage: setUploadStatus,
-        });
-        if (uploaded.kind === "video") videoUrl = uploaded.url;
-        else imageUrl = uploaded.url;
-      }
+      const imageUrl =
+        uploadedMedia?.kind === "image" ? uploadedMedia.url : undefined;
+      const videoUrl =
+        uploadedMedia?.kind === "video" ? uploadedMedia.url : undefined;
 
       const res = await fetch("/api/community/groups", {
         method: "POST",
@@ -93,7 +93,7 @@ export function CommunitiesClient({
           category,
           imageUrl,
           videoUrl,
-          youtubeUrl: coverUrl.trim() || undefined,
+          youtubeUrl: uploadedMedia ? undefined : coverUrl.trim() || undefined,
         }),
       });
       const data = (await res.json()) as { error?: string };
@@ -105,10 +105,10 @@ export function CommunitiesClient({
       setDescription("");
       setCoverFile(null);
       setCoverUrl("");
-      setUploadStatus("");
+      setUploadedMedia(null);
       router.refresh();
     } catch (err) {
-      setCreateError(err instanceof Error ? err.message : "Upload failed.");
+      setCreateError(err instanceof Error ? err.message : "Failed to create community.");
     } finally {
       setCreating(false);
     }
@@ -237,18 +237,23 @@ export function CommunitiesClient({
           onFileChange={setCoverFile}
           url={coverUrl}
           onUrlChange={setCoverUrl}
-          statusText={uploadStatus}
           errorText={createError}
           uploadLabel="Optional Cover Image / Video"
-          urlPlaceholder="Or paste Cover Image / Video / YouTube URL"
+          uploadedMedia={uploadedMedia}
+          onUploadedChange={setUploadedMedia}
+          onUploadingChange={setIsUploadingMedia}
           testIdPrefix="community-cover"
         />
         <button
           type="submit"
-          disabled={creating}
+          disabled={creating || isUploadingMedia}
           className="rounded-full bg-[#d9468f] px-5 py-2 text-xs font-semibold text-white hover:bg-pink-700 disabled:opacity-50"
         >
-          {creating ? "Compressing & Creating..." : "Create Community"}
+          {isUploadingMedia
+            ? t.media.uploadingMedia
+            : creating
+              ? "Creating..."
+              : "Create Community"}
         </button>
       </form>
     </div>

@@ -67,7 +67,7 @@ export function AdminHeader({ role = "ADMIN", displayName }: AdminHeaderProps) {
 
   return (
     <header ref={drawerRef} className="sticky top-0 z-40 border-b border-slate-200 bg-white">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+      <div className="relative mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
         <Link href="/community" className="flex min-w-0 items-center gap-2.5">
           <img
             src="/aa-logo.jpg"
@@ -99,22 +99,21 @@ export function AdminHeader({ role = "ADMIN", displayName }: AdminHeaderProps) {
             {menuOpen ? <X className="h-4 w-4" strokeWidth={1.75} /> : <Menu className="h-4 w-4" strokeWidth={1.75} />}
           </button>
         </div>
-      </div>
 
-      {menuOpen && (
-        <div className="border-t border-slate-200 bg-white">
-          <nav
-            aria-label="Admin and community navigation"
-            className="mx-auto max-h-[calc(100vh-4.5rem)] max-w-6xl space-y-3 overflow-y-auto px-4 py-3 sm:px-6"
-          >
-            {displayName && (
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2 text-xs text-[#444746]">
-                <span className="font-semibold text-[#1f1f1f]">{displayName}</span>
-                <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#444746]">
-                  {role}
-                </span>
-              </div>
-            )}
+        {menuOpen && (
+          <div className="absolute right-4 top-full z-50 mt-1.5 w-max min-w-[220px] max-w-[calc(100vw-2rem)] rounded-xl border border-slate-200 bg-white sm:right-6">
+            <nav
+              aria-label="Admin and community navigation"
+              className="max-h-[calc(100vh-5rem)] space-y-2.5 overflow-y-auto p-3"
+            >
+              {displayName && (
+                <div className="flex items-center justify-between gap-4 border-b border-slate-100 pb-2 text-xs text-[#444746]">
+                  <span className="whitespace-nowrap font-semibold text-[#1f1f1f]">{displayName}</span>
+                  <span className="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#444746]">
+                    {role}
+                  </span>
+                </div>
+              )}
 
             <div className="space-y-1">
               <p className="px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Community</p>
@@ -184,6 +183,7 @@ export function AdminHeader({ role = "ADMIN", displayName }: AdminHeaderProps) {
           </nav>
         </div>
       )}
+      </div>
     </header>
   );
 }

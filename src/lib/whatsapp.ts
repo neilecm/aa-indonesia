@@ -37,7 +37,7 @@ export function formatMeetingWhatsAppText(m: WhatsAppMeetingInput): string {
     ``,
     `*${stripProblematicGlyphs(m.title)}* (${stripProblematicGlyphs(m.titleId)})`,
     `Schedule: ${dayEn} / ${dayId} at ${m.time24} (${time12}) ${tzLabel}`,
-    `City: ${m.city.toUpperCase()} | ${m.format} | ${m.accessType}`,
+    `City: ${m.city.toUpperCase()} | ${m.format.replace(/_/g, " ")} | ${m.accessType}`,
   ];
 
   if (m.isPaused) {

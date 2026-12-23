@@ -109,6 +109,18 @@ export interface CommunityDict {
     addMeeting: string;
     allActiveMeetings: string;
   };
+  members: {
+    title: string;
+    subtitle: string;
+    searchPlaceholder: string;
+    allLanguages: string;
+    available12Step: string;
+    clearFilters: string;
+    memberSingular: string;
+    memberPlural: string;
+    emptyTitle: string;
+    emptyBody: string;
+  };
 }
 
 const EN: CommunityDict = {
@@ -218,6 +230,19 @@ const EN: CommunityDict = {
     addMeeting: "+ Add New Meeting",
     allActiveMeetings: "All Active Meetings",
   },
+  members: {
+    title: "Fellowship Directory",
+    subtitle:
+      "Members with Ghost Mode enabled are hidden here. Only fields a member explicitly chose to share are visible.",
+    searchPlaceholder: "Search name, home group, bio, or language...",
+    allLanguages: "All Languages",
+    available12Step: "12th-Step Available",
+    clearFilters: "Clear",
+    memberSingular: "member",
+    memberPlural: "members",
+    emptyTitle: "No matching members found",
+    emptyBody: "Try adjusting your search or clearing the active filters.",
+  },
 };
 
 const ID: CommunityDict = {
@@ -326,6 +351,19 @@ const ID: CommunityDict = {
     tabHometowns: "Kota Asal & Log",
     addMeeting: "+ Tambah Pertemuan Baru",
     allActiveMeetings: "Semua Pertemuan Aktif",
+  },
+  members: {
+    title: "Direktori Persekutuan",
+    subtitle:
+      "Anggota yang mengaktifkan Mode Hantu disembunyikan di sini. Hanya data yang dipilih untuk dibagikan oleh anggota yang terlihat.",
+    searchPlaceholder: "Cari nama, grup utama, bio, atau bahasa...",
+    allLanguages: "Semua Bahasa",
+    available12Step: "Tersedia Langkah ke-12",
+    clearFilters: "Hapus",
+    memberSingular: "anggota",
+    memberPlural: "anggota",
+    emptyTitle: "Tidak ada anggota yang cocok",
+    emptyBody: "Coba ubah pencarian Anda atau hapus filter yang aktif.",
   },
 };
 

@@ -40,13 +40,20 @@ export async function GET(
   const albumPhoto = await prisma.albumPhoto.findFirst({
     where: { OR: [{ imageUrl: mediaUrl }, { videoUrl: mediaUrl }] },
     include: {
-      album: { select: { userId: true } },
+      album: { select: { userId: true, isPublic: true } },
       tags: { select: { taggedUserId: true, taggedById: true, status: true } },
     },
   });
 
   if (albumPhoto) {
-    if (!canViewerSeeAlbumMedia(albumPhoto.tags, viewer.id, albumPhoto.album.userId)) {
+    if (
+      !canViewerSeeAlbumMedia(
+        albumPhoto.tags,
+        viewer.id,
+        albumPhoto.album.userId,
+        albumPhoto.album.isPublic
+      )
+    ) {
       return NextResponse.json(
         { error: "This album photo/video is private or awaiting approval from tagged members." },
         { status: 403 }

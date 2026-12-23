@@ -67,13 +67,14 @@ export async function GET() {
     }),
   ]);
 
-  // Own albums (private to owner by default; tagged items unlock for all once approved)
+  // Own albums (private to owner by default; tagged items unlock for all once approved; or owner toggles isPublic)
   const myAlbums = rawAlbums
     .filter((album) => album.userId === user.id)
     .map((album) => ({
       id: album.id,
       title: album.title,
       description: album.description,
+      isPublic: album.isPublic,
       user: album.user,
       canDelete: true,
       photos: album.photos.map((p) => {
@@ -81,6 +82,11 @@ export async function GET() {
         const allApproved = hasTags && p.tags.every((t) => t.status === "APPROVED");
         const pendingApproval = p.tags.some((t) => t.status === "PENDING");
         const rejectedByTag = p.tags.some((t) => t.status === "REJECTED");
+        const visibility = allApproved
+          ? "SHARED_ALL"
+          : !hasTags && album.isPublic
+            ? "SHARED_FELLOWSHIP"
+            : "PRIVATE_OWNER";
         return {
           id: p.id,
           imageUrl: p.imageUrl,
@@ -91,7 +97,7 @@ export async function GET() {
           locationName: p.locationName,
           latitude: p.latitude,
           longitude: p.longitude,
-          visibility: allApproved ? "SHARED_ALL" : "PRIVATE_OWNER",
+          visibility,
           pendingApproval,
           rejectedByTag,
           tags: p.tags.map((t) => ({
@@ -104,41 +110,66 @@ export async function GET() {
       }),
     }));
 
-  // Shared photos/videos from OTHER members where every tagged member approved sharing
+  // Shared photos/videos visible to Fellowship:
+  // - Other members' albums where album.isPublic === true (untagged or tag-approved items) or tag-approved/tagged-to-viewer items
+  // - Owner's own albums when album.isPublic === true (mirrored under Shared Fellowship Photos & Videos)
   const sharedAlbums = rawAlbums
-    .filter((album) => album.userId !== user.id)
+    .filter((album) => album.userId !== user.id || album.isPublic)
     .map((album) => {
       const visiblePhotos = album.photos
-        .filter((p) => canViewerSeeAlbumMedia(p.tags, user.id, album.userId))
-        .map((p) => ({
-          id: p.id,
-          imageUrl: p.imageUrl,
-          videoUrl: p.videoUrl,
-          youtubeUrl: p.youtubeUrl,
-          title: p.title,
-          caption: p.caption,
-          locationName: p.locationName,
-          latitude: p.latitude,
-          longitude: p.longitude,
-          visibility:
-            p.tags.length > 0 && p.tags.every((t) => t.status === "APPROVED")
-              ? "SHARED_ALL"
-              : "PENDING_FOR_YOU",
-          pendingApproval: p.tags.some((t) => t.status === "PENDING"),
-          rejectedByTag: p.tags.some((t) => t.status === "REJECTED"),
-          tags: p.tags.map((t) => ({
-            id: t.id,
-            status: t.status,
-            taggedUserId: t.taggedUserId,
-            displayName: t.taggedUser.displayName,
-          })),
-        }));
+        .filter((p) => {
+          const hasTags = p.tags.length > 0;
+          if (album.userId === user.id) {
+            // Mirror owner's public album items unless awaiting/declined tag approval
+            if (!hasTags) return album.isPublic;
+            return p.tags.every((t) => t.status === "APPROVED");
+          }
+          return canViewerSeeAlbumMedia(
+            p.tags,
+            user.id,
+            album.userId,
+            album.isPublic
+          );
+        })
+        .map((p) => {
+          const hasTags = p.tags.length > 0;
+          const allApproved = hasTags && p.tags.every((t) => t.status === "APPROVED");
+          const visibility = allApproved
+            ? "SHARED_ALL"
+            : !hasTags && album.isPublic
+              ? "SHARED_FELLOWSHIP"
+              : "PENDING_FOR_YOU";
+          return {
+            id: p.id,
+            imageUrl: p.imageUrl,
+            videoUrl: p.videoUrl,
+            youtubeUrl: p.youtubeUrl,
+            title: p.title,
+            caption: p.caption,
+            locationName: p.locationName,
+            latitude: p.latitude,
+            longitude: p.longitude,
+            visibility,
+            pendingApproval: p.tags.some((t) => t.status === "PENDING"),
+            rejectedByTag: p.tags.some((t) => t.status === "REJECTED"),
+            tags: p.tags.map((t) => ({
+              id: t.id,
+              status: t.status,
+              taggedUserId: t.taggedUserId,
+              displayName: t.taggedUser.displayName,
+            })),
+          };
+        });
       return {
         id: album.id,
         title: album.title,
         description: album.description,
+        isPublic: album.isPublic,
         user: album.user,
-        canDelete: (user.role === "ADMIN" || user.role === "SECRETARY"),
+        canDelete:
+          album.userId === user.id ||
+          user.role === "ADMIN" ||
+          user.role === "SECRETARY",
         photos: visiblePhotos,
       };
     })
@@ -225,6 +256,7 @@ export async function POST(req: NextRequest) {
     albumId?: string;
     newAlbumTitle?: string;
     newAlbumDescription?: string;
+    isPublic?: boolean;
     items?: AlbumItemInput[];
     imageUrl?: string;
     videoUrl?: string;
@@ -248,6 +280,7 @@ export async function POST(req: NextRequest) {
           userId: user.id,
           title: body.newAlbumTitle.trim(),
           description: body.newAlbumDescription?.trim() || null,
+          isPublic: body.isPublic === true,
         },
       });
       targetAlbumId = createdAlbum.id;
@@ -343,6 +376,7 @@ export async function POST(req: NextRequest) {
       userId: user.id,
       title: body.title.trim(),
       description: body.description?.trim() || null,
+      isPublic: body.isPublic === true,
     },
   });
 

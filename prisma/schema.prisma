@@ -474,6 +474,7 @@ model PhotoAlbum {
   user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   title       String
   description String?
+  isPublic    Boolean      @default(false)
   createdAt   DateTime     @default(now())
   photos      AlbumPhoto[]
 }

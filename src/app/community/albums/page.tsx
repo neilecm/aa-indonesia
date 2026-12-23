@@ -27,7 +27,7 @@ interface PhotoItem {
   locationName: string | null;
   latitude: number | null;
   longitude: number | null;
-  visibility?: "PRIVATE_OWNER" | "PENDING_FOR_YOU" | "SHARED_ALL";
+  visibility?: "PRIVATE_OWNER" | "PENDING_FOR_YOU" | "SHARED_ALL" | "SHARED_FELLOWSHIP";
   pendingApproval?: boolean;
   rejectedByTag?: boolean;
   tags?: PhotoTagView[];
@@ -37,6 +37,7 @@ interface AlbumItem {
   id: string;
   title: string;
   description: string | null;
+  isPublic: boolean;
   canDelete?: boolean;
   user: { id: string; displayName: string };
   photos: PhotoItem[];
@@ -56,6 +57,7 @@ export default function AlbumsPage() {
   const [selectedAlbumId, setSelectedAlbumId] = useState<string>(CREATE_NEW_ALBUM);
   const [newAlbumTitle, setNewAlbumTitle] = useState("");
   const [newAlbumDescription, setNewAlbumDescription] = useState("");
+  const [newAlbumIsPublic, setNewAlbumIsPublic] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [youtubeUrlsText, setYoutubeUrlsText] = useState("");
   const [itemTitle, setItemTitle] = useState("");
@@ -74,6 +76,13 @@ export default function AlbumsPage() {
   const [editLng, setEditLng] = useState("");
   const [editError, setEditError] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
+
+  const [editingAlbum, setEditingAlbum] = useState<AlbumItem | null>(null);
+  const [editAlbumTitle, setEditAlbumTitle] = useState("");
+  const [editAlbumDescription, setEditAlbumDescription] = useState("");
+  const [editAlbumIsPublic, setEditAlbumIsPublic] = useState(false);
+  const [editAlbumError, setEditAlbumError] = useState("");
+  const [savingAlbumEdit, setSavingAlbumEdit] = useState(false);
 
   async function load() {
     const res = await fetch("/api/community/albums");
@@ -177,6 +186,7 @@ export default function AlbumsPage() {
             ? {
                 newAlbumTitle: newAlbumTitle.trim(),
                 newAlbumDescription: newAlbumDescription.trim() || undefined,
+                isPublic: newAlbumIsPublic,
               }
             : { albumId: selectedAlbumId }),
           items: uploadedItems,
@@ -196,6 +206,7 @@ export default function AlbumsPage() {
       }
       setNewAlbumTitle("");
       setNewAlbumDescription("");
+      setNewAlbumIsPublic(false);
       setFiles([]);
       setYoutubeUrlsText("");
       setItemTitle("");
@@ -308,6 +319,100 @@ export default function AlbumsPage() {
     }
   }
 
+  function openEditAlbumModal(album: AlbumItem) {
+    setEditingAlbum(album);
+    setEditAlbumTitle(album.title);
+    setEditAlbumDescription(album.description ?? "");
+    setEditAlbumIsPublic(album.isPublic);
+    setEditAlbumError("");
+  }
+
+  function closeEditAlbumModal() {
+    if (savingAlbumEdit) return;
+    setEditingAlbum(null);
+    setEditAlbumError("");
+  }
+
+  async function saveAlbumEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingAlbum) return;
+
+    const trimmedTitle = editAlbumTitle.trim();
+    if (!trimmedTitle) {
+      setEditAlbumError("Album title cannot be empty.");
+      return;
+    }
+
+    setEditAlbumError("");
+    setSavingAlbumEdit(true);
+    try {
+      const res = await fetch(`/api/community/albums/${editingAlbum.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: trimmedTitle,
+          description: editAlbumDescription.trim() || null,
+          isPublic: editAlbumIsPublic,
+        }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        album?: {
+          id: string;
+          title: string;
+          description: string | null;
+          isPublic: boolean;
+        };
+      };
+      if (!res.ok || !data.album) {
+        setEditAlbumError(data.error || t.albums.saveAlbumError);
+        return;
+      }
+
+      const updated = data.album;
+      const updatedAlbum: AlbumItem = {
+        ...editingAlbum,
+        title: updated.title,
+        description: updated.description,
+        isPublic: updated.isPublic,
+        photos: editingAlbum.photos.map((p) => {
+          const hasTags = (p.tags?.length ?? 0) > 0;
+          if (!hasTags) {
+            return {
+              ...p,
+              visibility: updated.isPublic
+                ? "SHARED_FELLOWSHIP"
+                : "PRIVATE_OWNER",
+            };
+          }
+          return p;
+        }),
+      };
+
+      setAlbums((prev) =>
+        prev.map((alb) => (alb.id === updated.id ? updatedAlbum : alb))
+      );
+      setSharedAlbums((prev) => {
+        const filtered = prev.filter((alb) => alb.id !== updated.id);
+        const shareablePhotos = updatedAlbum.photos.filter((p) => {
+          const hasTags = (p.tags?.length ?? 0) > 0;
+          if (!hasTags) return updated.isPublic;
+          return p.visibility === "SHARED_ALL";
+        });
+        if (shareablePhotos.length > 0) {
+          return [{ ...updatedAlbum, photos: shareablePhotos }, ...filtered];
+        }
+        return filtered;
+      });
+      setEditingAlbum(null);
+      await load();
+    } catch {
+      setEditAlbumError(t.albums.saveAlbumError);
+    } finally {
+      setSavingAlbumEdit(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="rounded-3xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
@@ -384,25 +489,57 @@ export default function AlbumsPage() {
         </div>
 
         {selectedAlbumId === CREATE_NEW_ALBUM ? (
-          <div className="grid gap-3 md:grid-cols-3">
-            <input
-              value={newAlbumDescription}
-              onChange={(e) => setNewAlbumDescription(e.target.value)}
-              placeholder="Optional album description"
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-            />
-            <input
-              value={itemTitle}
-              onChange={(e) => setItemTitle(e.target.value)}
-              placeholder={t.albums.titlePlaceholder}
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-            />
-            <input
-              value={caption}
-              onChange={(e) => setCaption(e.target.value)}
-              placeholder="Optional caption for uploaded items"
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-            />
+          <div className="space-y-3">
+            <div className="grid gap-3 md:grid-cols-3">
+              <input
+                value={newAlbumDescription}
+                onChange={(e) => setNewAlbumDescription(e.target.value)}
+                placeholder={t.albums.albumDescriptionPlaceholder}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              />
+              <input
+                value={itemTitle}
+                onChange={(e) => setItemTitle(e.target.value)}
+                placeholder={t.albums.titlePlaceholder}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              />
+              <input
+                value={caption}
+                onChange={(e) => setCaption(e.target.value)}
+                placeholder="Optional caption for uploaded items"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold text-[#444746]">
+                {t.albums.visibilityLabel}:
+              </span>
+              <button
+                type="button"
+                onClick={() => setNewAlbumIsPublic(false)}
+                aria-pressed={!newAlbumIsPublic}
+                className={`w-fit rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
+                  !newAlbumIsPublic
+                    ? "border-[#0b57d0] bg-[#e8f0fe] text-[#0b57d0]"
+                    : "border-slate-200 bg-white text-[#444746] hover:bg-slate-50"
+                }`}
+              >
+                {t.albums.privateOption}
+              </button>
+              <button
+                type="button"
+                onClick={() => setNewAlbumIsPublic(true)}
+                aria-pressed={newAlbumIsPublic}
+                className={`w-fit rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
+                  newAlbumIsPublic
+                    ? "border-[#0b57d0] bg-[#e8f0fe] text-[#0b57d0]"
+                    : "border-slate-200 bg-white text-[#444746] hover:bg-slate-50"
+                }`}
+              >
+                {t.albums.fellowshipOption}
+              </button>
+            </div>
           </div>
         ) : (
           <input
@@ -479,16 +616,16 @@ export default function AlbumsPage() {
         </button>
       </form>
 
-      {/* My Private Albums */}
+      {/* My Albums */}
       <div className="space-y-4">
         <h2 className="text-base font-semibold text-[#1f1f1f]">
-          My Private Albums ({albums.length})
+          My Albums ({albums.length})
         </h2>
         {albums.length === 0 ? (
           <div className="rounded-3xl border border-slate-200/80 bg-white p-6 text-xs text-[#444746]">
             You haven&apos;t created a personal album yet. Choose your own album name above and
-            upload images or videos — only you can see them unless you tag another member and they
-            approve.
+            upload images or videos — only you can see them unless you share the album with the
+            fellowship or tag another member and they approve.
           </div>
         ) : (
           albums.map((a) => (
@@ -496,8 +633,8 @@ export default function AlbumsPage() {
               key={a.id}
               album={a}
               isOwner
-              editLabel={t.albums.edit}
-              removeLabel={t.albums.removeItem}
+              labels={t.albums}
+              onEditAlbum={openEditAlbumModal}
               onEditPhoto={openEditModal}
               onDeleteAlbum={deleteAlbum}
               onDeletePhoto={deletePhoto}
@@ -506,24 +643,24 @@ export default function AlbumsPage() {
         )}
       </div>
 
-      {/* Tag-Approved Shared Fellowship Media */}
+      {/* Shared Fellowship Media */}
       <div className="space-y-4">
         <h2 className="text-base font-semibold text-[#1f1f1f]">
-          Shared Fellowship Photos &amp; Videos — Tag Approved ({sharedAlbums.length})
+          Shared Fellowship Photos &amp; Videos ({sharedAlbums.length})
         </h2>
         {sharedAlbums.length === 0 ? (
           <div className="rounded-3xl border border-slate-200/80 bg-white p-6 text-xs text-[#444746]">
-            No shared group photos or videos yet. When a member uploads media tagging someone and
-            every tagged member approves, it appears here for all enrolled members.
+            No shared group photos or videos yet. Share an album with the fellowship or tag
+            members (once approved, items appear here for all enrolled members).
           </div>
         ) : (
           sharedAlbums.map((a) => (
             <AlbumSectionCard
-              key={a.id}
+              key={`shared-${a.id}`}
               album={a}
               isOwner={false}
-              editLabel={t.albums.edit}
-              removeLabel={t.albums.removeItem}
+              labels={t.albums}
+              onEditAlbum={openEditAlbumModal}
               onEditPhoto={openEditModal}
               onDeleteAlbum={deleteAlbum}
               onDeletePhoto={deletePhoto}
@@ -646,6 +783,114 @@ export default function AlbumsPage() {
           </form>
         </div>
       )}
+      {/* Edit Album Modal */}
+      {editingAlbum && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t.albums.editAlbumModalTitle}
+        >
+          <form
+            onSubmit={saveAlbumEdit}
+            className="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-3xl border border-slate-200 bg-white p-6"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-semibold text-[#1f1f1f]">
+                {t.albums.editAlbumModalTitle}
+              </h2>
+              <button
+                type="button"
+                onClick={closeEditAlbumModal}
+                disabled={savingAlbumEdit}
+                className="rounded-lg px-2 py-1 text-xs font-medium text-[#444746] hover:bg-slate-100"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="space-y-1">
+              <label className="block text-xs font-semibold text-[#1f1f1f]">
+                {t.albums.albumTitleLabel} *
+              </label>
+              <input
+                required
+                value={editAlbumTitle}
+                onChange={(e) => setEditAlbumTitle(e.target.value)}
+                placeholder={t.albums.albumTitlePlaceholder}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#1f1f1f] focus:border-[#0b57d0] focus:outline-none"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="block text-xs font-semibold text-[#1f1f1f]">
+                {t.albums.albumDescriptionOptional}
+              </label>
+              <textarea
+                rows={2}
+                value={editAlbumDescription}
+                onChange={(e) => setEditAlbumDescription(e.target.value)}
+                placeholder={t.albums.albumDescriptionPlaceholder}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#1f1f1f] focus:border-[#0b57d0] focus:outline-none"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-[#1f1f1f]">
+                {t.albums.visibilityLabel}
+              </label>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <button
+                  type="button"
+                  onClick={() => setEditAlbumIsPublic(false)}
+                  aria-pressed={!editAlbumIsPublic}
+                  className={`w-fit rounded-xl border px-3 py-2 text-left text-xs font-medium transition ${
+                    !editAlbumIsPublic
+                      ? "border-[#0b57d0] bg-[#e8f0fe] text-[#0b57d0]"
+                      : "border-slate-200 bg-white text-[#444746] hover:bg-slate-50"
+                  }`}
+                >
+                  {t.albums.privateOption}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditAlbumIsPublic(true)}
+                  aria-pressed={editAlbumIsPublic}
+                  className={`w-fit rounded-xl border px-3 py-2 text-left text-xs font-medium transition ${
+                    editAlbumIsPublic
+                      ? "border-[#0b57d0] bg-[#e8f0fe] text-[#0b57d0]"
+                      : "border-slate-200 bg-white text-[#444746] hover:bg-slate-50"
+                  }`}
+                >
+                  {t.albums.fellowshipOption}
+                </button>
+              </div>
+            </div>
+
+            {editAlbumError && (
+              <p className="text-xs font-medium text-red-700">{editAlbumError}</p>
+            )}
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={closeEditAlbumModal}
+                disabled={savingAlbumEdit}
+                className="w-fit rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-[#444746] hover:bg-slate-50"
+              >
+                {t.albums.cancel}
+              </button>
+              <button
+                type="submit"
+                disabled={savingAlbumEdit}
+                className="w-fit rounded-xl bg-[#0b57d0] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0842a0] disabled:opacity-50"
+              >
+                {savingAlbumEdit ? t.albums.savingChanges : t.albums.saveChanges}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }
@@ -653,16 +898,24 @@ export default function AlbumsPage() {
 function AlbumSectionCard({
   album: a,
   isOwner,
-  editLabel,
-  removeLabel,
+  labels,
+  onEditAlbum,
   onEditPhoto,
   onDeleteAlbum,
   onDeletePhoto,
 }: {
   album: AlbumItem;
   isOwner: boolean;
-  editLabel: string;
-  removeLabel: string;
+  labels: {
+    edit: string;
+    removeItem: string;
+    editAlbum: string;
+    privateBadge: string;
+    fellowshipBadge: string;
+    itemPrivate: string;
+    itemSharedFellowship: string;
+  };
+  onEditAlbum: (album: AlbumItem) => void;
   onEditPhoto: (photo: PhotoItem) => void;
   onDeleteAlbum: (albumId: string, title: string) => void;
   onDeletePhoto: (albumId: string, photoId: string) => void;
@@ -671,20 +924,40 @@ function AlbumSectionCard({
     <section className="rounded-3xl border border-slate-200/80 bg-white p-6">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="text-base font-semibold text-[#1f1f1f]">{a.title}</h3>
-          <p className="text-xs text-[#444746]">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-base font-semibold text-[#1f1f1f]">{a.title}</h3>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                a.isPublic
+                  ? "bg-[#e8f0fe] text-[#0b57d0]"
+                  : "bg-slate-100 text-[#444746]"
+              }`}
+            >
+              {a.isPublic ? labels.fellowshipBadge : labels.privateBadge}
+            </span>
+          </div>
+          <p className="mt-0.5 text-xs text-[#444746]">
             by {a.user.displayName} {a.description ? `— ${a.description}` : ""}
           </p>
         </div>
         {a.canDelete && (
-          <button
-            type="button"
-            onClick={() => onDeleteAlbum(a.id, a.title)}
-            className="inline-flex w-fit items-center gap-1 rounded-full bg-red-50 px-3 py-1 text-xs font-medium text-red-700 hover:bg-red-100"
-          >
-            <Trash2 strokeWidth={1.75} className="h-3.5 w-3.5" />
-            <span>Delete Album</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onEditAlbum(a)}
+              className="inline-flex w-fit items-center rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-[#0b57d0] hover:border-[#0b57d0]"
+            >
+              {labels.editAlbum}
+            </button>
+            <button
+              type="button"
+              onClick={() => onDeleteAlbum(a.id, a.title)}
+              className="inline-flex w-fit items-center gap-1 rounded-full bg-red-50 px-3 py-1 text-xs font-medium text-red-700 hover:bg-red-100"
+            >
+              <Trash2 strokeWidth={1.75} className="h-3.5 w-3.5" />
+              <span>Delete Album</span>
+            </button>
+          </div>
         )}
       </div>
 
@@ -786,8 +1059,17 @@ function AlbumSectionCard({
                   )}
 
                   {isOwner && p.visibility === "PRIVATE_OWNER" && !p.pendingApproval && !p.rejectedByTag && (
-                    <p className="rounded-lg bg-[#f0f4f9] px-2 py-1 text-[11px] font-medium text-[#0b57d0]">
-                      Private — visible only to you
+                    <p className="rounded-lg bg-[#f0f4f9] px-2 py-1 text-[11px] font-medium text-[#444746]">
+                      {labels.itemPrivate}
+                    </p>
+                  )}
+                  {(p.visibility === "SHARED_FELLOWSHIP" ||
+                    (a.isPublic &&
+                      p.visibility !== "SHARED_ALL" &&
+                      !p.pendingApproval &&
+                      !p.rejectedByTag)) && (
+                    <p className="rounded-lg bg-[#e8f0fe] px-2 py-1 text-[11px] font-medium text-[#0b57d0]">
+                      {labels.itemSharedFellowship}
                     </p>
                   )}
                   {p.visibility === "SHARED_ALL" && (
@@ -832,14 +1114,14 @@ function AlbumSectionCard({
                         onClick={() => onEditPhoto(p)}
                         className="w-fit text-[11px] font-medium text-[#0b57d0] hover:underline"
                       >
-                        {editLabel}
+                        {labels.edit}
                       </button>
                       <button
                         type="button"
                         onClick={() => onDeletePhoto(a.id, p.id)}
                         className="w-fit text-[11px] font-medium text-red-600 hover:underline"
                       >
-                        {removeLabel}
+                        {labels.removeItem}
                       </button>
                     </div>
                   )}

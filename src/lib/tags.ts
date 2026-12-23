@@ -35,10 +35,11 @@ export function canViewerSeeTaggedMedia(
 export function canViewerSeeAlbumMedia(
   tags: Pick<SimpleMediaTag, "taggedUserId" | "taggedById" | "status">[],
   viewerId: string,
-  ownerId: string
+  ownerId: string,
+  albumIsPublic = false
 ): boolean {
   if (viewerId === ownerId) return true;
-  if (!tags || tags.length === 0) return false;
+  if (!tags || tags.length === 0) return albumIsPublic;
   if (tags.every((t) => t.status === "APPROVED")) return true;
   return tags.some((t) => t.taggedUserId === viewerId || t.taggedById === viewerId);
 }

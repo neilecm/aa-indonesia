@@ -181,6 +181,20 @@ export interface CommunityDict {
     cancel: string;
     editModalTitle: string;
     saveError: string;
+    editAlbum: string;
+    editAlbumModalTitle: string;
+    albumTitleLabel: string;
+    albumTitlePlaceholder: string;
+    albumDescriptionOptional: string;
+    albumDescriptionPlaceholder: string;
+    visibilityLabel: string;
+    privateBadge: string;
+    fellowshipBadge: string;
+    privateOption: string;
+    fellowshipOption: string;
+    itemPrivate: string;
+    itemSharedFellowship: string;
+    saveAlbumError: string;
   };
 }
 
@@ -367,6 +381,20 @@ const EN: CommunityDict = {
     cancel: "Cancel",
     editModalTitle: "Edit Photo / Video Details",
     saveError: "Failed to save changes.",
+    editAlbum: "Edit Album",
+    editAlbumModalTitle: "Edit Album Details",
+    albumTitleLabel: "Album Title",
+    albumTitlePlaceholder: "e.g. United States Memories",
+    albumDescriptionOptional: "Description (Optional)",
+    albumDescriptionPlaceholder: "Optional description for this album",
+    visibilityLabel: "Visibility",
+    privateBadge: "Private",
+    fellowshipBadge: "Fellowship",
+    privateOption: "Private (Only visible to me)",
+    fellowshipOption: "Fellowship (Visible to all approved members)",
+    itemPrivate: "Private — visible only to you",
+    itemSharedFellowship: "Shared with fellowship",
+    saveAlbumError: "Failed to save album changes.",
   },
 };
 
@@ -553,6 +581,20 @@ const ID: CommunityDict = {
     cancel: "Batal",
     editModalTitle: "Edit Detail Foto / Video",
     saveError: "Gagal menyimpan perubahan.",
+    editAlbum: "Edit Album",
+    editAlbumModalTitle: "Edit Detail Album",
+    albumTitleLabel: "Judul Album",
+    albumTitlePlaceholder: "mis. Kenangan Pertemuan Jakarta",
+    albumDescriptionOptional: "Deskripsi (Opsional)",
+    albumDescriptionPlaceholder: "Deskripsi opsional untuk album ini",
+    visibilityLabel: "Visibilitas",
+    privateBadge: "Privat",
+    fellowshipBadge: "Persekutuan",
+    privateOption: "Privat (Hanya terlihat oleh saya)",
+    fellowshipOption: "Persekutuan (Terlihat oleh semua anggota yang disetujui)",
+    itemPrivate: "Privat — hanya terlihat oleh Anda",
+    itemSharedFellowship: "Dibagikan ke persekutuan",
+    saveAlbumError: "Gagal menyimpan perubahan album.",
   },
 };
 

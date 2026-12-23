@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #f8fafd;
+  --surface: #ffffff;
+  --surface-tonal: #f0f4f9;
+  --ink: #1f1f1f;
+  --muted: #444746;
+  --brand: #0b57d0;
+  --brand-soft: #d3e3fd;
+  --border-subtle: #e1e6ed;
+}
+
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+a,
+button,
+input,
+select,
+textarea {
+  touch-action: manipulation;
+}
+
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]) {
+  cursor: pointer;
+}
+
+/* Prevent iOS Safari from auto-zooming on inputs narrower than 16px */
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}

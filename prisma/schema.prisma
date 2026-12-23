@@ -1,0 +1,485 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  SECRETARY
+  MEMBER
+}
+
+enum AccountStatus {
+  PENDING
+  APPROVED
+  SUSPENDED
+}
+
+enum MeetingFormat {
+  ZOOM
+  IN_PERSON
+  HYBRID
+}
+
+enum AccessType {
+  OPEN
+  CLOSED
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  PAUSE
+  ROLLBACK
+}
+
+enum SuggestionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ReportTargetType {
+  SCRAP
+  TOPIC
+  REPLY
+  PHOTO
+  BOOK
+  GRATITUDE
+  USER
+}
+
+enum ReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+enum MediaTagStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  passwordHash String
+  role         UserRole      @default(MEMBER)
+  status       AccountStatus @default(APPROVED)
+  assignedCity String?
+
+  // Orkut-style profile (100% Anonymous by default)
+  displayName      String
+  avatarUrl        String?
+  bio              String?
+  whatsapp         String?
+  contactEmail     String?
+  homeGroup        String?
+  sobrietyDate     String?
+  languages        String?
+  countryCode      String?
+  locationName     String?
+  lat              Float?
+  lng              Float?
+
+  // Granular privacy toggles (ALL false/anonymous by default)
+  ghostMode        Boolean @default(true)
+  showWhatsapp     Boolean @default(false)
+  showEmail        Boolean @default(false)
+  showHomeGroup    Boolean @default(false)
+  showSobrietyDate Boolean @default(false)
+  showLanguages    Boolean @default(false)
+  showCountry      Boolean @default(true)
+  available12Step  Boolean @default(false)
+
+  inviteCodeUsed String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // Relations
+  inviteCodesCreated   InviteCode[]
+  meetingAuditLogs     MeetingAuditLog[]
+  suggestionsSubmitted MeetingSuggestion[] @relation("SubmittedSuggestions")
+  suggestionsReviewed  MeetingSuggestion[] @relation("ReviewedSuggestions")
+  communitiesCreated   Community[]
+  communityMemberships CommunityMember[]
+  forumTopics          ForumTopic[]
+  forumReplies         ForumReply[]
+  pollVotes            PollVote[]
+  scrapsSent           Scrap[]             @relation("ScrapsSent")
+  scrapsReceived       Scrap[]             @relation("ScrapsReceived")
+  gratitudeSent        GratitudeNote[]     @relation("GratitudeSent")
+  gratitudeReceived    GratitudeNote[]     @relation("GratitudeReceived")
+  booksShared          BookShare[]
+  photoAlbums          PhotoAlbum[]
+  mediaTagsReceived    MediaTag[]          @relation("MediaTagsReceived")
+  mediaTagsCreated     MediaTag[]          @relation("MediaTagsCreated")
+  reportsFiled         ModerationReport[]  @relation("ReportsFiled")
+  reportsResolved      ModerationReport[]  @relation("ReportsResolved")
+}
+
+model InviteCode {
+  id          String    @id @default(cuid())
+  code        String    @unique
+  label       String
+  maxUses     Int       @default(50)
+  uses        Int       @default(0)
+  active      Boolean   @default(true)
+  expiresAt   DateTime?
+  createdById String
+  createdBy   User      @relation(fields: [createdById], references: [id])
+  createdAt   DateTime  @default(now())
+}
+
+model Meeting {
+  id            String        @id @default(cuid())
+  title         String
+  titleId       String
+  city          String        // jakarta, tangerang, surabaya, bali-alanon, online
+  dayOfWeek     Int           // 0 = Sunday .. 6 = Saturday
+  time24        String        // "20:00"
+  timezone      String        @default("Asia/Jakarta")
+  format        MeetingFormat
+  accessType    AccessType    @default(OPEN)
+  venueName     String?
+  address       String?
+  entryNotes    String?
+  entryNotesId  String?
+  lat           Float?
+  lng           Float?
+  zoomUrl       String?
+  zoomMeetingId String?
+  zoomPasscode  String?
+  contactNote   String?
+  imageUrl      String?
+  videoUrl      String?
+  youtubeUrl    String?
+  isPaused      Boolean       @default(false)
+  pauseReason   String?
+  isActive         Boolean       @default(true)
+  isHiddenByReport Boolean       @default(false)
+  isVerified       Boolean       @default(false)
+  lastConfirmedAt  DateTime      @default(now())
+  ownerId          String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  auditLogs   MeetingAuditLog[]
+  suggestions MeetingSuggestion[]
+}
+
+model MeetingAuditLog {
+  id          String      @id @default(cuid())
+  meetingId   String
+  meeting     Meeting     @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  action      AuditAction
+  beforeJson  String?
+  afterJson   String
+  changedById String
+  changedBy   User        @relation(fields: [changedById], references: [id])
+  createdAt   DateTime    @default(now())
+}
+
+model MeetingSuggestion {
+  id               String           @id @default(cuid())
+  meetingId        String?
+  meeting          Meeting?         @relation(fields: [meetingId], references: [id], onDelete: SetNull)
+  proposedDataJson String
+  note             String
+  status           SuggestionStatus @default(PENDING)
+  submittedById    String
+  submittedBy      User             @relation("SubmittedSuggestions", fields: [submittedById], references: [id])
+  reviewedById     String?
+  reviewedBy       User?            @relation("ReviewedSuggestions", fields: [reviewedById], references: [id])
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+}
+
+model HelplineContact {
+  id               String   @id @default(cuid())
+  region           String   // jakarta, surabaya, loners, al-anon
+  audience         String   // MEN, WOMEN, GENERAL
+  firstName        String
+  phone            String?
+  email            String?
+  languages        String
+  countryCode      String?
+  isWhatsapp       Boolean  @default(true)
+  showPhonePublic  Boolean  @default(true)
+  showEmailPublic  Boolean  @default(true)
+  notes            String?
+  notesId          String?
+  locationName     String?
+  lat              Float?
+  lng              Float?
+  sortOrder        Int      @default(0)
+  isActive         Boolean  @default(true)
+  isHiddenByReport Boolean  @default(false)
+  isVerified       Boolean  @default(false)
+  lastConfirmedAt  DateTime @default(now())
+  ownerId          String?
+  createdAt        DateTime @default(now())
+}
+
+model ListingReport {
+  id          String   @id @default(cuid())
+  targetType  String   // MEETING | CONTACT
+  targetId    String
+  reporterKey String
+  reason      String
+  status      String   @default("OPEN") // OPEN | DISMISSED | RESOLVED
+  createdAt   DateTime @default(now())
+
+  @@unique([targetType, targetId, reporterKey])
+}
+
+model Region {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  createdById String?
+  createdAt   DateTime @default(now())
+}
+
+model SpokenLanguage {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  createdById String?
+  createdAt   DateTime @default(now())
+}
+
+model ContactInquiry {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  region    String   @default("jakarta")
+  message   String
+  createdAt DateTime @default(now())
+}
+
+model Community {
+  id            String   @id @default(cuid())
+  slug          String   @unique
+  name          String
+  nameId        String
+  description   String
+  descriptionId String
+  iconEmoji     String   @default("🤝")
+  category      String   @default("Fellowship")
+  imageUrl      String?
+  videoUrl      String?
+  youtubeUrl    String?
+  createdById   String
+  createdBy     User     @relation(fields: [createdById], references: [id])
+  createdAt     DateTime @default(now())
+
+  members CommunityMember[]
+  topics  ForumTopic[]
+  polls   CommunityPoll[]
+}
+
+model CommunityMember {
+  id          String    @id @default(cuid())
+  communityId String
+  community   Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role        String    @default("MEMBER") // MODERATOR, MEMBER
+  joinedAt    DateTime  @default(now())
+
+  @@unique([communityId, userId])
+}
+
+model ForumTopic {
+  id          String    @id @default(cuid())
+  communityId String
+  community   Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  authorId    String
+  author      User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  title       String
+  body        String
+  imageUrl    String?
+  videoUrl    String?
+  youtubeUrl  String?
+  pinned      Boolean   @default(false)
+  locked      Boolean   @default(false)
+  hidden      Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  replies ForumReply[]
+}
+
+model ForumReply {
+  id         String     @id @default(cuid())
+  topicId    String
+  topic      ForumTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  authorId   String
+  author     User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  body       String
+  imageUrl   String?
+  videoUrl   String?
+  youtubeUrl String?
+  hidden     Boolean    @default(false)
+  createdAt  DateTime   @default(now())
+}
+
+model CommunityPoll {
+  id          String       @id @default(cuid())
+  communityId String
+  community   Community    @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  question    String
+  isOpen      Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  options     PollOption[]
+  votes       PollVote[]
+}
+
+model PollOption {
+  id     String        @id @default(cuid())
+  pollId String
+  poll   CommunityPoll @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  label  String
+  votes  PollVote[]
+}
+
+model PollVote {
+  id       String        @id @default(cuid())
+  pollId   String
+  poll     CommunityPoll @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  optionId String
+  option   PollOption    @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([pollId, userId])
+}
+
+model Scrap {
+  id          String   @id @default(cuid())
+  recipientId String
+  recipient   User     @relation("ScrapsReceived", fields: [recipientId], references: [id], onDelete: Cascade)
+  authorId    String
+  author      User     @relation("ScrapsSent", fields: [authorId], references: [id], onDelete: Cascade)
+  body        String
+  imageUrl    String?
+  videoUrl    String?
+  youtubeUrl  String?
+  hidden      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+}
+
+model GratitudeNote {
+  id          String   @id @default(cuid())
+  recipientId String
+  recipient   User     @relation("GratitudeReceived", fields: [recipientId], references: [id], onDelete: Cascade)
+  authorId    String
+  author      User     @relation("GratitudeSent", fields: [authorId], references: [id], onDelete: Cascade)
+  body        String
+  imageUrl    String?
+  videoUrl    String?
+  youtubeUrl  String?
+  approved    Boolean  @default(false)
+  hidden      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+}
+
+model BookShare {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title      String
+  authorName String
+  category   String   @default("A.A. Literature")
+  reflection String
+  rating     Int      @default(5)
+  imageUrl   String?
+  videoUrl   String?
+  youtubeUrl String?
+  hidden     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+}
+
+model BookCategory {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  name      String   @unique
+  createdAt DateTime @default(now())
+}
+
+model PhotoAlbum {
+  id          String       @id @default(cuid())
+  userId      String
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  createdAt   DateTime     @default(now())
+  photos      AlbumPhoto[]
+}
+
+model AlbumPhoto {
+  id         String     @id @default(cuid())
+  albumId    String
+  album      PhotoAlbum @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  imageUrl   String?
+  videoUrl   String?
+  youtubeUrl String?
+  caption    String?
+  hidden     Boolean    @default(false)
+  createdAt  DateTime   @default(now())
+  tags       MediaTag[]
+}
+
+model MediaTag {
+  id           String         @id @default(cuid())
+  mediaUrl     String
+  targetType   String         @default("ALBUM_PHOTO") // ALBUM_PHOTO, SCRAP, TOPIC
+  targetId     String
+  albumPhotoId String?
+  albumPhoto   AlbumPhoto?    @relation(fields: [albumPhotoId], references: [id], onDelete: Cascade)
+  taggedUserId String
+  taggedUser   User           @relation("MediaTagsReceived", fields: [taggedUserId], references: [id], onDelete: Cascade)
+  taggedById   String
+  taggedBy     User           @relation("MediaTagsCreated", fields: [taggedById], references: [id], onDelete: Cascade)
+  status       MediaTagStatus @default(PENDING)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@unique([targetType, targetId, taggedUserId])
+  @@index([mediaUrl])
+  @@index([taggedUserId, status])
+}
+
+model ModerationReport {
+  id             String           @id @default(cuid())
+  reporterId     String
+  reporter       User             @relation("ReportsFiled", fields: [reporterId], references: [id], onDelete: Cascade)
+  targetType     ReportTargetType
+  targetId       String
+  reason         String
+  status         ReportStatus     @default(OPEN)
+  resolvedById   String?
+  resolvedBy     User?            @relation("ReportsResolved", fields: [resolvedById], references: [id])
+  resolutionNote String?
+  createdAt      DateTime         @default(now())
+}
+
+model SiteSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+model AdminAuditLog {
+  id        String   @id @default(cuid())
+  actorId   String
+  actorName String
+  action    String
+  createdAt DateTime @default(now())
+}

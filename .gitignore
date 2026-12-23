@@ -1,0 +1,34 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+id_rsa*
+secrets/
+
+# Dependencies & build artifacts
+node_modules/
+.next/
+out/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Local databases & uploads
+*.db
+*.db-journal
+*.sqlite*
+prisma/*.db*
+uploads/
+public/uploads/*
+!public/uploads/.gitkeep
+storage/
+
+# Logs & OS/IDE noise
+npm-debug.log*
+*.log
+.DS_Store
+.vscode/*
+.idea/
+tmp/

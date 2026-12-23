@@ -15,7 +15,11 @@ interface AlbumItemInput {
   imageUrl?: string;
   videoUrl?: string;
   youtubeUrl?: string;
+  title?: string;
   caption?: string;
+  locationName?: string;
+  latitude?: number | null;
+  longitude?: number | null;
   taggedUserIds?: string[];
 }
 
@@ -50,6 +54,7 @@ export async function GET() {
         albumPhoto: {
           select: {
             id: true,
+            title: true,
             caption: true,
             imageUrl: true,
             videoUrl: true,
@@ -81,7 +86,11 @@ export async function GET() {
           imageUrl: p.imageUrl,
           videoUrl: p.videoUrl,
           youtubeUrl: p.youtubeUrl,
+          title: p.title,
           caption: p.caption,
+          locationName: p.locationName,
+          latitude: p.latitude,
+          longitude: p.longitude,
           visibility: allApproved ? "SHARED_ALL" : "PRIVATE_OWNER",
           pendingApproval,
           rejectedByTag,
@@ -106,7 +115,11 @@ export async function GET() {
           imageUrl: p.imageUrl,
           videoUrl: p.videoUrl,
           youtubeUrl: p.youtubeUrl,
+          title: p.title,
           caption: p.caption,
+          locationName: p.locationName,
+          latitude: p.latitude,
+          longitude: p.longitude,
           visibility:
             p.tags.length > 0 && p.tags.every((t) => t.status === "APPROVED")
               ? "SHARED_ALL"
@@ -278,7 +291,19 @@ export async function POST(req: NextRequest) {
           imageUrl: resolved.imageUrl,
           videoUrl: resolved.videoUrl,
           youtubeUrl: resolved.youtubeUrl,
+          title: item.title?.trim() ? item.title.trim().slice(0, 140) : null,
           caption: item.caption?.trim() || null,
+          locationName: item.locationName?.trim()
+            ? item.locationName.trim().slice(0, 200)
+            : null,
+          latitude:
+            typeof item.latitude === "number" && Number.isFinite(item.latitude)
+              ? item.latitude
+              : null,
+          longitude:
+            typeof item.longitude === "number" && Number.isFinite(item.longitude)
+              ? item.longitude
+              : null,
         },
       });
 

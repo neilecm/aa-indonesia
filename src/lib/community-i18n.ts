@@ -166,6 +166,22 @@ export interface CommunityDict {
     invalidUrl: string;
     clear: string;
   };
+  albums: {
+    edit: string;
+    removeItem: string;
+    titleOptional: string;
+    titlePlaceholder: string;
+    captionOptional: string;
+    captionPlaceholder: string;
+    locationOnMap: string;
+    locationNamePlaceholder: string;
+    clearLocation: string;
+    saveChanges: string;
+    savingChanges: string;
+    cancel: string;
+    editModalTitle: string;
+    saveError: string;
+  };
 }
 
 const EN: CommunityDict = {
@@ -335,6 +351,23 @@ const EN: CommunityDict = {
     invalidUrl: "Please enter a valid https:// URL or upload an image/video file.",
     clear: "Clear",
   },
+  albums: {
+    edit: "Edit",
+    removeItem: "Remove item",
+    titleOptional: "Title (Optional)",
+    titlePlaceholder: "Short title for this photo or video",
+    captionOptional: "Caption (Optional)",
+    captionPlaceholder: "Add a story or caption...",
+    locationOnMap: "Location on Map (Optional)",
+    locationNamePlaceholder:
+      "Location name (e.g. Afonso Pena International Airport, Curitiba)",
+    clearLocation: "Clear location",
+    saveChanges: "Save Changes",
+    savingChanges: "Saving...",
+    cancel: "Cancel",
+    editModalTitle: "Edit Photo / Video Details",
+    saveError: "Failed to save changes.",
+  },
 };
 
 const ID: CommunityDict = {
@@ -503,6 +536,23 @@ const ID: CommunityDict = {
     uploaded: "Terunggah",
     invalidUrl: "Masukkan URL https:// yang valid atau unggah file gambar/video.",
     clear: "Hapus",
+  },
+  albums: {
+    edit: "Edit",
+    removeItem: "Hapus item",
+    titleOptional: "Judul (Opsional)",
+    titlePlaceholder: "Judul singkat untuk foto atau video ini",
+    captionOptional: "Keterangan (Opsional)",
+    captionPlaceholder: "Tambahkan cerita atau keterangan...",
+    locationOnMap: "Lokasi di Peta (Opsional)",
+    locationNamePlaceholder:
+      "Nama lokasi (mis. Bandara Internasional Soekarno-Hatta)",
+    clearLocation: "Hapus lokasi",
+    saveChanges: "Simpan Perubahan",
+    savingChanges: "Menyimpan...",
+    cancel: "Batal",
+    editModalTitle: "Edit Detail Foto / Video",
+    saveError: "Gagal menyimpan perubahan.",
   },
 };
 

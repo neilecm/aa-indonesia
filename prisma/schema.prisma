@@ -479,16 +479,20 @@ model PhotoAlbum {
 }
 
 model AlbumPhoto {
-  id         String     @id @default(cuid())
-  albumId    String
-  album      PhotoAlbum @relation(fields: [albumId], references: [id], onDelete: Cascade)
-  imageUrl   String?
-  videoUrl   String?
-  youtubeUrl String?
-  caption    String?
-  hidden     Boolean    @default(false)
-  createdAt  DateTime   @default(now())
-  tags       MediaTag[]
+  id           String     @id @default(cuid())
+  albumId      String
+  album        PhotoAlbum @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  imageUrl     String?
+  videoUrl     String?
+  youtubeUrl   String?
+  title        String?
+  caption      String?
+  locationName String?
+  latitude     Float?
+  longitude    Float?
+  hidden       Boolean    @default(false)
+  createdAt    DateTime   @default(now())
+  tags         MediaTag[]
 }
 
 model MediaTag {

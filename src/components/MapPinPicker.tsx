@@ -20,12 +20,14 @@ export function MapPinPicker({
   lat,
   lng,
   onChange,
+  onLocationNameSelect,
   defaultSearch = "",
   label = "Google Maps Location Pin (Search Address or Click Map to Drop Pin)",
 }: {
   lat: string;
   lng: string;
   onChange: (nextLat: string, nextLng: string) => void;
+  onLocationNameSelect?: (name: string) => void;
   defaultSearch?: string;
   label?: string;
 }) {
@@ -169,6 +171,7 @@ export function MapPinPicker({
       }
       setResults(res.results);
       onChange(res.results[0].lat.toFixed(6), res.results[0].lng.toFixed(6));
+      onLocationNameSelect?.(res.results[0].displayName);
       setShowMap(true);
     } finally {
       setSearching(false);
@@ -258,6 +261,7 @@ export function MapPinPicker({
               type="button"
               onClick={() => {
                 onChange(r.lat.toFixed(6), r.lng.toFixed(6));
+                onLocationNameSelect?.(r.displayName);
                 setShowMap(true);
               }}
               className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-left text-[11px] text-[#444746] hover:border-[#0b57d0] hover:text-[#0b57d0]"

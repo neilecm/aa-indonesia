@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 import { compressAndUploadMedia, formatBytes } from "@/lib/client-media-compress";
 import { getSafeVideoEmbedUrl } from "@/lib/youtube";
 import { Film, ShieldCheck, Trash2, Upload } from "@/components/Icons";
+import { MapPinPicker } from "@/components/MapPinPicker";
 import { MemberTagPicker } from "@/components/MemberTagPicker";
 import { TagApprovalsClient, type PendingTagItem } from "@/components/TagApprovalsClient";
+import { useLanguage } from "@/components/LanguageProvider";
 
 interface PhotoTagView {
   id: string;
@@ -20,7 +22,11 @@ interface PhotoItem {
   imageUrl: string | null;
   videoUrl: string | null;
   youtubeUrl: string | null;
+  title: string | null;
   caption: string | null;
+  locationName: string | null;
+  latitude: number | null;
+  longitude: number | null;
   visibility?: "PRIVATE_OWNER" | "PENDING_FOR_YOU" | "SHARED_ALL";
   pendingApproval?: boolean;
   rejectedByTag?: boolean;
@@ -40,6 +46,7 @@ const CREATE_NEW_ALBUM = "__new__";
 
 export default function AlbumsPage() {
   const router = useRouter();
+  const { t } = useLanguage();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [albums, setAlbums] = useState<AlbumItem[]>([]);
@@ -51,12 +58,22 @@ export default function AlbumsPage() {
   const [newAlbumDescription, setNewAlbumDescription] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [youtubeUrlsText, setYoutubeUrlsText] = useState("");
+  const [itemTitle, setItemTitle] = useState("");
   const [caption, setCaption] = useState("");
   const [taggedUserIds, setTaggedUserIds] = useState<string[]>([]);
 
   const [statusText, setStatusText] = useState("");
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(false);
+
+  const [editingItem, setEditingItem] = useState<PhotoItem | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editCaption, setEditCaption] = useState("");
+  const [editLocationName, setEditLocationName] = useState("");
+  const [editLat, setEditLat] = useState("");
+  const [editLng, setEditLng] = useState("");
+  const [editError, setEditError] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
 
   async function load() {
     const res = await fetch("/api/community/albums");
@@ -117,9 +134,14 @@ export default function AlbumsPage() {
         imageUrl?: string;
         videoUrl?: string;
         youtubeUrl?: string;
+        title?: string;
         caption?: string;
         taggedUserIds?: string[];
       }[] = [];
+
+      const totalCount = files.length + extraUrls.length;
+      const singleItemTitle =
+        totalCount === 1 ? itemTitle.trim() || undefined : undefined;
 
       for (let i = 0; i < files.length; i++) {
         const f = files[i];
@@ -130,6 +152,7 @@ export default function AlbumsPage() {
         uploadedItems.push({
           imageUrl: uploaded.kind === "image" ? uploaded.url : undefined,
           videoUrl: uploaded.kind === "video" ? uploaded.url : undefined,
+          title: singleItemTitle ?? (itemTitle.trim() || undefined),
           caption: caption.trim() || undefined,
           taggedUserIds,
         });
@@ -138,6 +161,7 @@ export default function AlbumsPage() {
       for (const u of extraUrls) {
         uploadedItems.push({
           youtubeUrl: u,
+          title: singleItemTitle ?? (itemTitle.trim() || undefined),
           caption: caption.trim() || undefined,
           taggedUserIds,
         });
@@ -174,6 +198,7 @@ export default function AlbumsPage() {
       setNewAlbumDescription("");
       setFiles([]);
       setYoutubeUrlsText("");
+      setItemTitle("");
       setCaption("");
       setTaggedUserIds([]);
       setStatusText("");
@@ -203,6 +228,86 @@ export default function AlbumsPage() {
     if (res.ok) await load();
   }
 
+  function openEditModal(photo: PhotoItem) {
+    setEditingItem(photo);
+    setEditTitle(photo.title ?? "");
+    setEditCaption(photo.caption ?? "");
+    setEditLocationName(photo.locationName ?? "");
+    setEditLat(photo.latitude != null ? String(photo.latitude) : "");
+    setEditLng(photo.longitude != null ? String(photo.longitude) : "");
+    setEditError("");
+  }
+
+  function closeEditModal() {
+    if (savingEdit) return;
+    setEditingItem(null);
+    setEditError("");
+  }
+
+  async function savePhotoEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingItem) return;
+
+    setEditError("");
+    setSavingEdit(true);
+    try {
+      const latTrim = editLat.trim();
+      const lngTrim = editLng.trim();
+      const res = await fetch(`/api/community/albums/items/${editingItem.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: editTitle.trim() || null,
+          caption: editCaption.trim() || null,
+          locationName: editLocationName.trim() || null,
+          latitude: latTrim ? Number(latTrim) : null,
+          longitude: lngTrim ? Number(lngTrim) : null,
+        }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        item?: {
+          id: string;
+          title: string | null;
+          caption: string | null;
+          locationName: string | null;
+          latitude: number | null;
+          longitude: number | null;
+        };
+      };
+      if (!res.ok || !data.item) {
+        setEditError(data.error || t.albums.saveError);
+        return;
+      }
+
+      const updated = data.item;
+      const patchList = (list: AlbumItem[]) =>
+        list.map((alb) => ({
+          ...alb,
+          photos: alb.photos.map((p) =>
+            p.id === updated.id
+              ? {
+                  ...p,
+                  title: updated.title,
+                  caption: updated.caption,
+                  locationName: updated.locationName,
+                  latitude: updated.latitude,
+                  longitude: updated.longitude,
+                }
+              : p
+          ),
+        }));
+
+      setAlbums(patchList);
+      setSharedAlbums(patchList);
+      setEditingItem(null);
+    } catch {
+      setEditError(t.albums.saveError);
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="rounded-3xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
@@ -220,8 +325,8 @@ export default function AlbumsPage() {
         className="space-y-4 rounded-3xl border border-blue-200/80 bg-white p-6"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="flex items-center gap-2 text-base font-semibold text-[#3b6ea5]">
-            <Film strokeWidth={1.75} className="h-4 w-4" />
+          <h1 className="flex items-center gap-2 text-base font-semibold text-[#1f1f1f]">
+            <Film strokeWidth={1.75} className="h-4 w-4 text-[#0b57d0]" />
             <span>Create Album &amp; Upload Multiple Images / Videos</span>
           </h1>
           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-medium text-emerald-800">
@@ -260,30 +365,36 @@ export default function AlbumsPage() {
                 value={newAlbumTitle}
                 onChange={(e) => setNewAlbumTitle(e.target.value)}
                 placeholder="Choose your own album name (e.g. Kemang Coffee Meetup)"
-                className="w-full rounded-xl border border-[#3b6ea5] bg-[#f0f4f9]/60 px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-[#0b57d0] bg-[#f0f4f9]/60 px-3 py-2 text-sm"
               />
             </div>
           ) : (
             <div className="space-y-2">
               <label className="block text-xs font-semibold text-[#444746]">
-                Shared Caption (Optional)
+                {t.albums.titleOptional}
               </label>
               <input
-                value={caption}
-                onChange={(e) => setCaption(e.target.value)}
-                placeholder="Caption for uploaded images/videos"
+                value={itemTitle}
+                onChange={(e) => setItemTitle(e.target.value)}
+                placeholder={t.albums.titlePlaceholder}
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
               />
             </div>
           )}
         </div>
 
-        {selectedAlbumId === CREATE_NEW_ALBUM && (
-          <div className="grid gap-3 md:grid-cols-2">
+        {selectedAlbumId === CREATE_NEW_ALBUM ? (
+          <div className="grid gap-3 md:grid-cols-3">
             <input
               value={newAlbumDescription}
               onChange={(e) => setNewAlbumDescription(e.target.value)}
               placeholder="Optional album description"
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+            />
+            <input
+              value={itemTitle}
+              onChange={(e) => setItemTitle(e.target.value)}
+              placeholder={t.albums.titlePlaceholder}
               className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
             />
             <input
@@ -293,10 +404,17 @@ export default function AlbumsPage() {
               className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
             />
           </div>
+        ) : (
+          <input
+            value={caption}
+            onChange={(e) => setCaption(e.target.value)}
+            placeholder="Caption for uploaded images/videos (optional)"
+            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+          />
         )}
 
         <div className="space-y-2">
-          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#3b6ea5]/40 bg-[#f0f4f9]/70 px-4 py-5 text-xs font-medium text-[#3b6ea5] transition hover:border-[#3b6ea5] hover:bg-[#e8f0fe]/60">
+          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#0b57d0]/30 bg-[#f0f4f9]/70 px-4 py-5 text-xs font-medium text-[#0b57d0] transition hover:border-[#0b57d0] hover:bg-[#e8f0fe]/60">
             <Upload strokeWidth={1.75} className="h-4 w-4" />
             <span>
               Click to Select Multiple Images &amp; Videos at Once (JPG, PNG, WebP, GIF, MP4, WebM, MOV)
@@ -345,13 +463,13 @@ export default function AlbumsPage() {
 
         <MemberTagPicker selectedIds={taggedUserIds} onChange={setTaggedUserIds} />
 
-        {statusText && <p className="text-xs font-medium text-[#3b6ea5]">{statusText}</p>}
+        {statusText && <p className="text-xs font-medium text-[#0b57d0]">{statusText}</p>}
         {error && <p className="text-xs font-semibold text-red-700">{error}</p>}
 
         <button
           type="submit"
           disabled={uploading}
-          className="rounded-full bg-[#d9468f] px-6 py-2.5 text-xs font-semibold text-white transition hover:bg-pink-700 disabled:opacity-50"
+          className="inline-flex w-fit items-center rounded-xl bg-[#0b57d0] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#0842a0] disabled:opacity-50"
         >
           {uploading
             ? "Compressing, Encrypting & Uploading..."
@@ -378,6 +496,9 @@ export default function AlbumsPage() {
               key={a.id}
               album={a}
               isOwner
+              editLabel={t.albums.edit}
+              removeLabel={t.albums.removeItem}
+              onEditPhoto={openEditModal}
               onDeleteAlbum={deleteAlbum}
               onDeletePhoto={deletePhoto}
             />
@@ -401,12 +522,130 @@ export default function AlbumsPage() {
               key={a.id}
               album={a}
               isOwner={false}
+              editLabel={t.albums.edit}
+              removeLabel={t.albums.removeItem}
+              onEditPhoto={openEditModal}
               onDeleteAlbum={deleteAlbum}
               onDeletePhoto={deletePhoto}
             />
           ))
         )}
       </div>
+
+      {/* Edit Photo / Video Modal */}
+      {editingItem && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t.albums.editModalTitle}
+        >
+          <form
+            onSubmit={savePhotoEdit}
+            className="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-3xl border border-slate-200 bg-white p-6"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-semibold text-[#1f1f1f]">
+                {t.albums.editModalTitle}
+              </h2>
+              <button
+                type="button"
+                onClick={closeEditModal}
+                disabled={savingEdit}
+                className="rounded-lg px-2 py-1 text-xs font-medium text-[#444746] hover:bg-slate-100"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="space-y-1">
+              <label className="block text-xs font-semibold text-[#1f1f1f]">
+                {t.albums.titleOptional}
+              </label>
+              <input
+                value={editTitle}
+                onChange={(e) => setEditTitle(e.target.value)}
+                placeholder={t.albums.titlePlaceholder}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#1f1f1f] focus:border-[#0b57d0] focus:outline-none"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="block text-xs font-semibold text-[#1f1f1f]">
+                {t.albums.captionOptional}
+              </label>
+              <textarea
+                rows={3}
+                value={editCaption}
+                onChange={(e) => setEditCaption(e.target.value)}
+                placeholder={t.albums.captionPlaceholder}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#1f1f1f] focus:border-[#0b57d0] focus:outline-none"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label className="block text-xs font-semibold text-[#1f1f1f]">
+                  {t.albums.locationOnMap}
+                </label>
+                {(editLocationName.trim() || editLat.trim() || editLng.trim()) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditLocationName("");
+                      setEditLat("");
+                      setEditLng("");
+                    }}
+                    className="w-fit text-xs font-medium text-[#0b57d0] hover:underline"
+                  >
+                    {t.albums.clearLocation}
+                  </button>
+                )}
+              </div>
+              <input
+                value={editLocationName}
+                onChange={(e) => setEditLocationName(e.target.value)}
+                placeholder={t.albums.locationNamePlaceholder}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#1f1f1f] focus:border-[#0b57d0] focus:outline-none"
+              />
+              <MapPinPicker
+                lat={editLat}
+                lng={editLng}
+                onChange={(nextLat, nextLng) => {
+                  setEditLat(nextLat);
+                  setEditLng(nextLng);
+                }}
+                onLocationNameSelect={(name) => {
+                  setEditLocationName((prev) => prev.trim() || name);
+                }}
+                label={t.albums.locationOnMap}
+              />
+            </div>
+
+            {editError && (
+              <p className="text-xs font-medium text-red-700">{editError}</p>
+            )}
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={closeEditModal}
+                disabled={savingEdit}
+                className="w-fit rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-[#444746] hover:bg-slate-50"
+              >
+                {t.albums.cancel}
+              </button>
+              <button
+                type="submit"
+                disabled={savingEdit}
+                className="w-fit rounded-xl bg-[#0b57d0] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0842a0] disabled:opacity-50"
+              >
+                {savingEdit ? t.albums.savingChanges : t.albums.saveChanges}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }
@@ -414,20 +653,26 @@ export default function AlbumsPage() {
 function AlbumSectionCard({
   album: a,
   isOwner,
+  editLabel,
+  removeLabel,
+  onEditPhoto,
   onDeleteAlbum,
   onDeletePhoto,
 }: {
   album: AlbumItem;
   isOwner: boolean;
+  editLabel: string;
+  removeLabel: string;
+  onEditPhoto: (photo: PhotoItem) => void;
   onDeleteAlbum: (albumId: string, title: string) => void;
   onDeletePhoto: (albumId: string, photoId: string) => void;
 }) {
   return (
-    <section className="rounded-3xl border border-blue-200/80 bg-white p-6">
+    <section className="rounded-3xl border border-slate-200/80 bg-white p-6">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="text-base font-semibold text-[#3b6ea5]">{a.title}</h3>
-          <p className="text-xs text-slate-500">
+          <h3 className="text-base font-semibold text-[#1f1f1f]">{a.title}</h3>
+          <p className="text-xs text-[#444746]">
             by {a.user.displayName} {a.description ? `— ${a.description}` : ""}
           </p>
         </div>
@@ -435,7 +680,7 @@ function AlbumSectionCard({
           <button
             type="button"
             onClick={() => onDeleteAlbum(a.id, a.title)}
-            className="inline-flex items-center gap-1 rounded-full bg-red-50 px-3 py-1 text-xs font-medium text-red-700 hover:bg-red-100"
+            className="inline-flex w-fit items-center gap-1 rounded-full bg-red-50 px-3 py-1 text-xs font-medium text-red-700 hover:bg-red-100"
           >
             <Trash2 strokeWidth={1.75} className="h-3.5 w-3.5" />
             <span>Delete Album</span>
@@ -449,13 +694,20 @@ function AlbumSectionCard({
         <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {a.photos.map((p) => {
             const embed = getSafeVideoEmbedUrl(p.youtubeUrl);
+            const hasCoords = p.latitude != null && p.longitude != null;
+            const locationLabel =
+              p.locationName ||
+              (hasCoords
+                ? `${p.latitude!.toFixed(4)}, ${p.longitude!.toFixed(4)}`
+                : null);
+
             return (
               <div key={p.id} className="overflow-hidden rounded-2xl border border-slate-200">
                 {p.imageUrl && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={p.imageUrl}
-                    alt={p.caption || "Community photo"}
+                    alt={p.title || p.caption || "Community photo"}
                     className="h-48 w-full object-cover"
                   />
                 )}
@@ -472,17 +724,69 @@ function AlbumSectionCard({
                   <div className="aspect-video">
                     <iframe
                       src={embed}
-                      title={p.caption || "Video"}
+                      title={p.title || p.caption || "Video"}
                       className="h-full w-full border-0"
                       allowFullScreen
                     />
                   </div>
                 )}
                 <div className="space-y-1.5 p-3">
+                  {p.title && (
+                    <h4 className="text-sm font-semibold text-[#1f1f1f]">{p.title}</h4>
+                  )}
                   {p.caption && <p className="text-xs text-[#444746]">{p.caption}</p>}
 
+                  {locationLabel && (
+                    <div className="pt-0.5">
+                      {hasCoords ? (
+                        <a
+                          href={`https://www.google.com/maps?q=${p.latitude},${p.longitude}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-[#0b57d0] hover:underline"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth={1.8}
+                            className="h-3.5 w-3.5 shrink-0"
+                            aria-hidden="true"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              d="M12 21s-6-5.686-6-10a6 6 0 1 1 12 0c0 4.314-6 10-6 10Z"
+                            />
+                            <circle cx="12" cy="11" r="2.2" />
+                          </svg>
+                          <span>{locationLabel}</span>
+                        </a>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-[11px] text-[#444746]">
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth={1.8}
+                            className="h-3.5 w-3.5 shrink-0"
+                            aria-hidden="true"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              d="M12 21s-6-5.686-6-10a6 6 0 1 1 12 0c0 4.314-6 10-6 10Z"
+                            />
+                            <circle cx="12" cy="11" r="2.2" />
+                          </svg>
+                          <span>{locationLabel}</span>
+                        </span>
+                      )}
+                    </div>
+                  )}
+
                   {isOwner && p.visibility === "PRIVATE_OWNER" && !p.pendingApproval && !p.rejectedByTag && (
-                    <p className="rounded-lg bg-[#f0f4f9] px-2 py-1 text-[11px] font-medium text-[#3b6ea5]">
+                    <p className="rounded-lg bg-[#f0f4f9] px-2 py-1 text-[11px] font-medium text-[#0b57d0]">
                       Private — visible only to you
                     </p>
                   )}
@@ -522,13 +826,20 @@ function AlbumSectionCard({
                   )}
 
                   {a.canDelete && (
-                    <div className="pt-1">
+                    <div className="flex flex-wrap items-center gap-3 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => onEditPhoto(p)}
+                        className="w-fit text-[11px] font-medium text-[#0b57d0] hover:underline"
+                      >
+                        {editLabel}
+                      </button>
                       <button
                         type="button"
                         onClick={() => onDeletePhoto(a.id, p.id)}
-                        className="text-[11px] text-red-600 hover:underline"
+                        className="w-fit text-[11px] font-medium text-red-600 hover:underline"
                       >
-                        Remove item
+                        {removeLabel}
                       </button>
                     </div>
                   )}

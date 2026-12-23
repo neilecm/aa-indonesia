@@ -103,6 +103,40 @@ export async function PATCH(req: NextRequest) {
       },
     });
 
+    const { decryptText } = await import("@/lib/crypto");
+    const decryptedSobriety = updated.sobrietyDate ? decryptText(updated.sobrietyDate) : null;
+    const rawDate =
+      (typeof body.sobrietyDate === "string" && body.sobrietyDate.trim()) ||
+      (decryptedSobriety && !decryptedSobriety.startsWith("enc:v1:") ? decryptedSobriety.trim() : "");
+    if (/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+      const parsedDate = new Date(`${rawDate}T00:00:00.000Z`);
+      if (!Number.isNaN(parsedDate.getTime())) {
+        const decryptedHomeGroup = updated.homeGroup ? decryptText(updated.homeGroup) : null;
+        await prisma.sobrietyRecord.upsert({
+          where: { userId: updated.id },
+          update: {
+            displayName: updated.displayName,
+            sobrietyStartDate: parsedDate,
+            availableToSponsor: updated.available12Step,
+            homeGroup:
+              decryptedHomeGroup && !decryptedHomeGroup.startsWith("enc:v1:")
+                ? decryptedHomeGroup
+                : null,
+          },
+          create: {
+            userId: updated.id,
+            displayName: updated.displayName,
+            sobrietyStartDate: parsedDate,
+            availableToSponsor: updated.available12Step,
+            homeGroup:
+              decryptedHomeGroup && !decryptedHomeGroup.startsWith("enc:v1:")
+                ? decryptedHomeGroup
+                : null,
+          },
+        });
+      }
+    }
+
     return NextResponse.json({
       profile: sanitizeMemberProfile(updated, updated),
     });

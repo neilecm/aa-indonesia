@@ -123,6 +123,24 @@ export function OrkutNav({
               <span>My Listings</span>
             </Link>
             <Link
+              href="/community/birthdays"
+              onClick={() => setMenuOpen(false)}
+              className="flex min-h-[44px] items-center gap-2 rounded-2xl px-3.5 py-2 text-sm font-medium text-white hover:bg-white/15"
+            >
+              <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M20 21v-8a2 2 0 00-2-2H6a2 2 0 00-2 2v8M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1M2 21h20M12 8v3M12 4a1 1 0 100 2 1 1 0 000-2z" />
+              </svg>
+              <span>Birthdays</span>
+            </Link>
+            <Link
+              href="/community/sponsors"
+              onClick={() => setMenuOpen(false)}
+              className="flex min-h-[44px] items-center gap-2 rounded-2xl px-3.5 py-2 text-sm font-medium text-white hover:bg-white/15"
+            >
+              <Users strokeWidth={1.75} className="h-4 w-4 shrink-0" />
+              <span>Sponsors</span>
+            </Link>
+            <Link
               href="/community/settings"
               onClick={() => setMenuOpen(false)}
               className="flex min-h-[44px] items-center gap-2 rounded-2xl px-3.5 py-2 text-sm font-medium text-white hover:bg-white/15"

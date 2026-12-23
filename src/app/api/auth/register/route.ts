@@ -21,6 +21,8 @@ export async function POST(req: NextRequest) {
       locationName?: string | null;
       lat?: number | null;
       lng?: number | null;
+      sobrietyStartDate?: string | null;
+      availableToSponsor?: boolean;
     };
 
     const email = body.email?.trim().toLowerCase();
@@ -29,6 +31,9 @@ export async function POST(req: NextRequest) {
     const locationName = body.locationName?.trim() || null;
     const lat = typeof body.lat === "number" && Number.isFinite(body.lat) ? body.lat : null;
     const lng = typeof body.lng === "number" && Number.isFinite(body.lng) ? body.lng : null;
+    const rawSobriety = body.sobrietyStartDate?.trim() || "";
+    const validSobriety = /^\d{4}-\d{2}-\d{2}$/.test(rawSobriety) ? new Date(`${rawSobriety}T00:00:00.000Z`) : null;
+    const availableToSponsor = Boolean(body.availableToSponsor);
 
     if (!email || !password || !displayName) {
       return NextResponse.json(
@@ -53,6 +58,7 @@ export async function POST(req: NextRequest) {
     }
 
     const passwordHash = await hashPassword(password);
+    const { encryptText } = await import("@/lib/crypto");
 
     // Open registration, still 100% Anonymous by default
     const user = await prisma.user.create({
@@ -63,6 +69,9 @@ export async function POST(req: NextRequest) {
         locationName,
         lat,
         lng,
+        ...(validSobriety && !Number.isNaN(validSobriety.getTime())
+          ? { sobrietyDate: encryptText(rawSobriety) }
+          : {}),
         role: "MEMBER",
         status: "APPROVED",
         ghostMode: true,
@@ -71,9 +80,26 @@ export async function POST(req: NextRequest) {
         showHomeGroup: false,
         showSobrietyDate: false,
         showLanguages: false,
-        available12Step: false,
+        available12Step: availableToSponsor,
       },
     });
+
+    if (validSobriety && !Number.isNaN(validSobriety.getTime())) {
+      await prisma.sobrietyRecord.upsert({
+        where: { userId: user.id },
+        update: {
+          displayName: user.displayName,
+          sobrietyStartDate: validSobriety,
+          availableToSponsor,
+        },
+        create: {
+          userId: user.id,
+          displayName: user.displayName,
+          sobrietyStartDate: validSobriety,
+          availableToSponsor,
+        },
+      });
+    }
 
     await setSessionCookie({ userId: user.id, role: user.role });
 

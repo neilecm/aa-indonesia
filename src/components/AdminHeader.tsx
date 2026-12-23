@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
+  Cake,
   Calendar,
   ClipboardList,
   Globe,
@@ -14,6 +15,7 @@ import {
   MessageSquare,
   Settings,
   ShieldCheck,
+  Users,
   X,
 } from "lucide-react";
 
@@ -128,6 +130,14 @@ export function AdminHeader({ role = "ADMIN", displayName }: AdminHeaderProps) {
               <Link href="/community/my-listings" onClick={() => setMenuOpen(false)} className={navItemCls("/community/my-listings")}>
                 <ClipboardList className="h-4 w-4 shrink-0" strokeWidth={1.75} />
                 <span>My Listings</span>
+              </Link>
+              <Link href="/community/birthdays" onClick={() => setMenuOpen(false)} className={navItemCls("/community/birthdays")}>
+                <Cake className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                <span>Birthdays</span>
+              </Link>
+              <Link href="/community/sponsors" onClick={() => setMenuOpen(false)} className={navItemCls("/community/sponsors")}>
+                <Users className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                <span>Sponsors</span>
               </Link>
               <Link href="/community/settings" onClick={() => setMenuOpen(false)} className={navItemCls("/community/settings")}>
                 <Settings className="h-4 w-4 shrink-0" strokeWidth={1.75} />

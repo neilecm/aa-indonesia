@@ -14,6 +14,8 @@ export default function CommunityLoginPage() {
   const [locationName, setLocationName] = useState("");
   const [lat, setLat] = useState("");
   const [lng, setLng] = useState("");
+  const [sobrietyStartDate, setSobrietyStartDate] = useState("");
+  const [availableToSponsor, setAvailableToSponsor] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -31,7 +33,16 @@ export default function CommunityLoginPage() {
         body: JSON.stringify(
           mode === "login"
             ? { email, password }
-            : { email, password, displayName, locationName: locationName.trim() || null, lat: parsedLat, lng: parsedLng }
+            : {
+                email,
+                password,
+                displayName,
+                locationName: locationName.trim() || null,
+                lat: parsedLat,
+                lng: parsedLng,
+                sobrietyStartDate: sobrietyStartDate || null,
+                availableToSponsor,
+              }
         ),
       });
       const data = (await res.json()) as { error?: string };
@@ -133,6 +144,25 @@ export default function CommunityLoginPage() {
                 defaultSearch={locationName}
                 label="Pin Your Location (optional — to see closest meetings)"
               />
+              <div>
+                <label className="block text-xs font-semibold text-[#444746]">
+                  Sobriety Start Date (optional — DD/MM/YYYY)
+                </label>
+                <input
+                  type="date"
+                  value={sobrietyStartDate}
+                  onChange={(e) => setSobrietyStartDate(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                />
+              </div>
+              <label className="flex items-center gap-2 text-xs font-medium text-[#444746]">
+                <input
+                  type="checkbox"
+                  checked={availableToSponsor}
+                  onChange={(e) => setAvailableToSponsor(e.target.checked)}
+                />
+                I am available to sponsor other members
+              </label>
             </>
           )}
 

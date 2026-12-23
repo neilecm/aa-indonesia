@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { AdminHeader } from "@/components/AdminHeader";
+import { AdminBirthdaysSection } from "@/components/AdminBirthdaysSection";
 
 interface AdminUserRow {
   id: string;
@@ -995,6 +996,8 @@ export default function AdminPage() {
             </div>
           )}
         </section>
+
+        <AdminBirthdaysSection onAuditRefresh={loadAll} />
 
         {/* Collapsible Recent Admin Activity */}
         <section className={cardCls}>

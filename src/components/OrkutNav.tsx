@@ -23,6 +23,7 @@ export function OrkutNav({
 }) {
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [lang, setLang] = useState<"en" | "id">("en");
 
   async function logout() {
     await fetch("/api/auth/me", { method: "DELETE" });
@@ -46,9 +47,14 @@ export function OrkutNav({
         </Link>
 
         <div className="relative flex shrink-0 items-center gap-2 text-xs">
-          <span className="hidden max-w-[140px] truncate font-medium text-[#444746] sm:inline">
-            {displayName}
-          </span>
+          <button
+            type="button"
+            onClick={() => setLang((l) => (l === "en" ? "id" : "en"))}
+            aria-label="Switch language"
+            className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-[#1f1f1f] transition hover:border-[#0b57d0] hover:text-[#0b57d0]"
+          >
+            {lang.toUpperCase()}
+          </button>
           <button
             type="button"
             onClick={() => setMenuOpen((v) => !v)}

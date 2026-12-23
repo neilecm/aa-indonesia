@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Cake, Search, Users } from "lucide-react";
-import { AdminHeader } from "@/components/AdminHeader";
 
 interface BirthdayRecord {
   id: string;
@@ -68,23 +67,15 @@ export default function CommunityBirthdaysPage() {
   const [sortBy, setSortBy] = useState<SortKey>("closest");
   const [monthFilter, setMonthFilter] = useState<number>(0); // 0 = All Months, 1..12 = Jan..Dec
   const [monthScope, setMonthScope] = useState<"anniversaries" | "all">("anniversaries");
-  const [viewer, setViewer] = useState<{ displayName: string; role: "ADMIN" | "SECRETARY" | "MEMBER" }>({
-    displayName: "",
-    role: "MEMBER",
-  });
 
   const todayIso = useMemo(() => getWibTodayIso(), []);
   const currentWibMonth = useMemo(() => Number(todayIso.slice(5, 7)), [todayIso]);
 
   useEffect(() => {
-    Promise.all([fetch("/api/auth/me"), fetch("/api/community/birthdays")]).then(async ([meRes, bRes]) => {
+    fetch("/api/community/birthdays").then(async (bRes) => {
       if (bRes.status === 401 || bRes.status === 403) {
         router.push("/community/login");
         return;
-      }
-      if (meRes.ok) {
-        const me = (await meRes.json()) as { user?: { displayName: string; role: "ADMIN" | "SECRETARY" | "MEMBER" } };
-        if (me.user) setViewer(me.user);
       }
       if (bRes.ok) {
         const data = (await bRes.json()) as { records?: BirthdayRecord[] };
@@ -158,10 +149,7 @@ export default function CommunityBirthdaysPage() {
   }, [records, search, monthFilter, monthScope, sortBy]);
 
   return (
-    <div className="min-h-screen bg-[#f8f9fa]">
-      <AdminHeader role={viewer.role} displayName={viewer.displayName} />
-
-      <main className="mx-auto max-w-6xl space-y-5 px-4 py-6 sm:px-6">
+    <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight text-[#1f1f1f]">
@@ -347,8 +335,7 @@ export default function CommunityBirthdaysPage() {
               </table>
             </div>
           )}
-        </section>
-      </main>
+      </section>
     </div>
   );
 }

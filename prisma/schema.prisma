@@ -122,6 +122,7 @@ model User {
   reportsFiled         ModerationReport[]  @relation("ReportsFiled")
   reportsResolved      ModerationReport[]  @relation("ReportsResolved")
   sobrietyRecord       SobrietyRecord?
+  gratitudeEntries     GratitudeEntry[]
 }
 
 model InviteCode {
@@ -496,4 +497,18 @@ model SobrietyRecord {
   notes              String?
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
+}
+
+model GratitudeEntry {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dateKey   String
+  items     String
+  isPublic  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, dateKey])
+  @@index([userId])
 }

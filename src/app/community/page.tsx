@@ -4,6 +4,7 @@ import { getApprovedUser } from "@/lib/auth";
 import { decryptText } from "@/lib/crypto";
 import { prisma } from "@/lib/prisma";
 import { ScrapWallClient } from "@/components/ScrapWallClient";
+import { DailyGratitudeCard } from "@/components/DailyGratitudeCard";
 import { GratitudeActionsClient } from "@/components/GratitudeActionsClient";
 import { MediaRenderer } from "@/components/MediaRenderer";
 import { MemberAvatar } from "@/components/MemberAvatar";
@@ -34,18 +35,13 @@ export default async function CommunityHomePage() {
   const locale = await getServerLocale();
   const dict = getCommunityDict(locale);
 
-  const [rawScraps, approvedNotes, pendingNotes, memberships, books, pendingTags, activeMeetings] =
+  const [rawScraps, pendingNotes, memberships, books, pendingTags, activeMeetings] =
     await Promise.all([
       prisma.scrap.findMany({
         where: { recipientId: user.id, hidden: false },
         include: { author: { select: { id: true, displayName: true } } },
         orderBy: { createdAt: "desc" },
         take: 25,
-      }),
-      prisma.gratitudeNote.findMany({
-        where: { recipientId: user.id, approved: true, hidden: false },
-        include: { author: { select: { id: true, displayName: true } } },
-        orderBy: { createdAt: "desc" },
       }),
       prisma.gratitudeNote.findMany({
         where: { recipientId: user.id, approved: false, hidden: false },
@@ -373,30 +369,7 @@ export default async function CommunityHomePage() {
           />
         </section>
 
-        <section className="rounded-3xl border border-slate-200/80 bg-white p-6">
-          <h2 className="text-base font-semibold text-[#1f1f1f]">{dict.home.gratitudeNotes}</h2>
-          {approvedNotes.length === 0 ? (
-            <p className="mt-2 text-xs text-[#444746]">
-              {dict.home.noGratitude}
-            </p>
-          ) : (
-            <div className="mt-3 space-y-2.5">
-              {approvedNotes.map((n) => (
-                <div key={n.id} className="rounded-2xl bg-[#f0f4f9] p-4 text-sm">
-                  <div className="text-xs font-semibold text-[#0b57d0]">{n.author.displayName}</div>
-                  <p className="mt-1 text-[#444746]">{n.body}</p>
-                  <MediaRenderer
-                    imageUrl={n.imageUrl}
-                    videoUrl={n.videoUrl}
-                    youtubeUrl={n.youtubeUrl}
-                    alt="Gratitude attachment"
-                    compact
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
+        <DailyGratitudeCard />
       </div>
     </div>
   );

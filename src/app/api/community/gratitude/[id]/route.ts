@@ -35,3 +35,25 @@ export async function PATCH(
 
   return NextResponse.json({ note: updated });
 }
+
+export async function DELETE(
+  _req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  const viewer = await getApprovedUser();
+  if (!viewer) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { id } = await context.params;
+  const entry = await prisma.gratitudeEntry.findUnique({ where: { id } });
+  if (!entry) {
+    return NextResponse.json({ error: "Entry not found." }, { status: 404 });
+  }
+  if (entry.userId !== viewer.id) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  await prisma.gratitudeEntry.delete({ where: { id } });
+  return NextResponse.json({ ok: true });
+}

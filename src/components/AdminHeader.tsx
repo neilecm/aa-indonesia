@@ -103,7 +103,7 @@ export function AdminHeader({ role = "ADMIN", displayName }: AdminHeaderProps) {
         </div>
 
         {menuOpen && (
-          <div className="absolute right-4 top-full z-50 mt-1.5 w-max min-w-[220px] max-w-[calc(100vw-2rem)] rounded-xl border border-slate-200 bg-white sm:right-6">
+          <div className="absolute right-4 top-full z-50 mt-1.5 w-max min-w-[220px] max-w-[calc(100vw-2rem)] rounded-2xl border border-gray-200 bg-white/95 shadow-sm backdrop-blur-md sm:right-6">
             <nav
               aria-label="Admin and community navigation"
               className="max-h-[calc(100vh-5rem)] space-y-2.5 overflow-y-auto p-3"

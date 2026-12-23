@@ -1,18 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   BookOpen,
   Calendar,
+  Globe,
   ImageIcon,
+  LogOut,
   Menu,
   ShieldCheck,
   Sparkles,
   Users,
   X,
-} from "./Icons";
+} from "lucide-react";
 
 export function OrkutNav({
   displayName,
@@ -21,6 +23,7 @@ export function OrkutNav({
   displayName: string;
   role: string;
 }) {
+  const pathname = usePathname();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [lang, setLang] = useState<"en" | "id">("en");
@@ -30,6 +33,20 @@ export function OrkutNav({
     router.push("/en");
     router.refresh();
   }
+
+  const rowCls = (href: string) => {
+    const active = href === "/community" ? pathname === "/community" : pathname.startsWith(href);
+    return `flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
+      active
+        ? "bg-[#e8f0fe] text-[#0b57d0]"
+        : "text-[#1f1f1f] hover:bg-gray-100/80"
+    }`;
+  };
+
+  const iconCls = (href: string) => {
+    const active = href === "/community" ? pathname === "/community" : pathname.startsWith(href);
+    return `h-4 w-4 shrink-0 ${active ? "text-[#0b57d0]" : "text-gray-600"}`;
+  };
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 text-[#1f1f1f] backdrop-blur-md">
@@ -61,12 +78,12 @@ export function OrkutNav({
             aria-expanded={menuOpen}
             aria-label={menuOpen ? "Close community menu" : "Open community menu"}
             data-testid="community-menu-btn"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-[#1f1f1f] transition hover:bg-[#f0f4f9]"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-[#1f1f1f] transition hover:border-[#0b57d0] hover:text-[#0b57d0]"
           >
             {menuOpen ? (
-              <X strokeWidth={1.75} className="h-5 w-5" />
+              <X strokeWidth={1.75} className="h-4 w-4" />
             ) : (
-              <Menu strokeWidth={1.75} className="h-5 w-5" />
+              <Menu strokeWidth={1.75} className="h-4 w-4" />
             )}
           </button>
         </div>
@@ -75,110 +92,74 @@ export function OrkutNav({
       {/* Collapsible Community Drawer */}
       {menuOpen && (
         <div className="mx-auto flex max-w-6xl justify-end px-3.5 sm:px-4">
-          <nav className="absolute z-30 mt-1 flex max-h-[calc(100vh-4.5rem)] w-max min-w-[220px] max-w-[calc(100vw-2rem)] flex-col gap-1 overflow-y-auto rounded-2xl border border-slate-200 bg-[#0b57d0] p-2 pb-3 text-white shadow-xl">
-            <Link
-              href="/community"
-              onClick={() => setMenuOpen(false)}
-              className="flex min-h-[44px] items-center gap-2 rounded-2xl px-3.5 py-2 text-sm font-medium text-white hover:bg-white/15"
-            >
-              <Sparkles strokeWidth={1.75} className="h-4 w-4 shrink-0" />
+          <nav className="absolute z-30 mt-1.5 flex max-h-[calc(100vh-4.5rem)] w-max min-w-[220px] max-w-[calc(100vw-2rem)] flex-col gap-0.5 overflow-y-auto rounded-2xl border border-gray-200 bg-white/95 p-2 text-[#1f1f1f] shadow-sm backdrop-blur-md">
+            <Link href="/community" onClick={() => setMenuOpen(false)} className={rowCls("/community")}>
+              <Sparkles strokeWidth={1.75} className={iconCls("/community")} />
               <span>Home</span>
             </Link>
-            <Link
-              href="/community/members"
-              onClick={() => setMenuOpen(false)}
-              className="flex min-h-[44px] items-center gap-2 rounded-2xl px-3.5 py-2 text-sm font-medium text-white hover:bg-white/15"
-            >
-              <Users strokeWidth={1.75} className="h-4 w-4 shrink-0" />
+            <Link href="/community/members" onClick={() => setMenuOpen(false)} className={rowCls("/community/members")}>
+              <Users strokeWidth={1.75} className={iconCls("/community/members")} />
               <span>Members</span>
             </Link>
-            <Link
-              href="/community/groups"
-              onClick={() => setMenuOpen(false)}
-              className="flex min-h-[44px] items-center gap-2 rounded-2xl px-3.5 py-2 text-sm font-medium text-white hover:bg-white/15"
-            >
-              <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75}>
+            <Link href="/community/groups" onClick={() => setMenuOpen(false)} className={rowCls("/community/groups")}>
+              <svg className={iconCls("/community/groups")} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-4 4v-4z" />
               </svg>
               <span>Communities</span>
             </Link>
-            <Link
-              href="/community/books"
-              onClick={() => setMenuOpen(false)}
-              className="flex min-h-[44px] items-center gap-2 rounded-2xl px-3.5 py-2 text-sm font-medium text-white hover:bg-white/15"
-            >
-              <BookOpen strokeWidth={1.75} className="h-4 w-4 shrink-0" />
+            <Link href="/community/books" onClick={() => setMenuOpen(false)} className={rowCls("/community/books")}>
+              <BookOpen strokeWidth={1.75} className={iconCls("/community/books")} />
               <span>Bookshelf</span>
             </Link>
-            <Link
-              href="/community/albums"
-              onClick={() => setMenuOpen(false)}
-              className="flex min-h-[44px] items-center gap-2 rounded-2xl px-3.5 py-2 text-sm font-medium text-white hover:bg-white/15"
-            >
-              <ImageIcon strokeWidth={1.75} className="h-4 w-4 shrink-0" />
+            <Link href="/community/albums" onClick={() => setMenuOpen(false)} className={rowCls("/community/albums")}>
+              <ImageIcon strokeWidth={1.75} className={iconCls("/community/albums")} />
               <span>Photos &amp; Videos</span>
             </Link>
-            <Link
-              href="/community/my-listings"
-              onClick={() => setMenuOpen(false)}
-              className="flex min-h-[44px] items-center gap-2 rounded-2xl px-3.5 py-2 text-sm font-medium text-white hover:bg-white/15"
-            >
-              <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75}>
+            <Link href="/community/my-listings" onClick={() => setMenuOpen(false)} className={rowCls("/community/my-listings")}>
+              <svg className={iconCls("/community/my-listings")} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
               </svg>
               <span>My Listings</span>
             </Link>
-            <Link
-              href="/community/birthdays"
-              onClick={() => setMenuOpen(false)}
-              className="flex min-h-[44px] items-center gap-2 rounded-2xl px-3.5 py-2 text-sm font-medium text-white hover:bg-white/15"
-            >
-              <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75}>
+            <Link href="/community/birthdays" onClick={() => setMenuOpen(false)} className={rowCls("/community/birthdays")}>
+              <svg className={iconCls("/community/birthdays")} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M20 21v-8a2 2 0 00-2-2H6a2 2 0 00-2 2v8M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1M2 21h20M12 8v3M12 4a1 1 0 100 2 1 1 0 000-2z" />
               </svg>
               <span>Birthdays</span>
             </Link>
-            <Link
-              href="/community/sponsors"
-              onClick={() => setMenuOpen(false)}
-              className="flex min-h-[44px] items-center gap-2 rounded-2xl px-3.5 py-2 text-sm font-medium text-white hover:bg-white/15"
-            >
-              <Users strokeWidth={1.75} className="h-4 w-4 shrink-0" />
+            <Link href="/community/sponsors" onClick={() => setMenuOpen(false)} className={rowCls("/community/sponsors")}>
+              <Users strokeWidth={1.75} className={iconCls("/community/sponsors")} />
               <span>Sponsors</span>
             </Link>
-            <Link
-              href="/community/settings"
-              onClick={() => setMenuOpen(false)}
-              className="flex min-h-[44px] items-center gap-2 rounded-2xl px-3.5 py-2 text-sm font-medium text-white hover:bg-white/15"
-            >
-              <ShieldCheck strokeWidth={1.75} className="h-4 w-4" />
+            <Link href="/community/settings" onClick={() => setMenuOpen(false)} className={rowCls("/community/settings")}>
+              <ShieldCheck strokeWidth={1.75} className={iconCls("/community/settings")} />
               <span>Edit Profile</span>
             </Link>
+
             {(role === "ADMIN" || role === "SECRETARY") && (
-              <Link
-                href="/dashboard/meetings"
-                onClick={() => setMenuOpen(false)}
-                className="flex min-h-[44px] items-center gap-2 rounded-2xl bg-white/15 px-3.5 py-2 text-sm font-semibold text-white"
-              >
-                <Calendar strokeWidth={1.75} className="h-4 w-4" />
-                <span>Manage Meetings</span>
-              </Link>
+              <>
+                <div className="my-1.5 border-t border-gray-100" />
+                <Link href="/dashboard/meetings" onClick={() => setMenuOpen(false)} className={rowCls("/dashboard/meetings")}>
+                  <Calendar strokeWidth={1.75} className={iconCls("/dashboard/meetings")} />
+                  <span>Manage Meetings</span>
+                </Link>
+                {role === "ADMIN" && (
+                  <Link href="/admin" onClick={() => setMenuOpen(false)} className={rowCls("/admin")}>
+                    <ShieldCheck strokeWidth={1.75} className={iconCls("/admin")} />
+                    <span>Admin Panel</span>
+                  </Link>
+                )}
+              </>
             )}
-            {(role === "ADMIN" || role === "SECRETARY") && (
-              <Link
-                href="/admin"
-                onClick={() => setMenuOpen(false)}
-                className="flex min-h-[44px] items-center gap-2 rounded-2xl bg-[#d9468f] px-3.5 py-2 text-sm font-semibold text-white"
-              >
-                <span>Admin Panel</span>
-              </Link>
-            )}
+
+            <div className="my-1.5 border-t border-gray-100" />
             <Link
-              href="/en"
+              href={`/${lang}`}
               onClick={() => setMenuOpen(false)}
-              className="flex min-h-[44px] items-center justify-center rounded-2xl border border-white/30 px-3.5 py-2 text-sm font-medium text-white sm:hidden"
+              className="flex w-full items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-[#1f1f1f] transition-colors hover:bg-gray-100/80"
             >
-              Public Site
+              <Globe strokeWidth={1.75} className="h-4 w-4 shrink-0 text-gray-600" />
+              <span>Public Site</span>
             </Link>
             <button
               type="button"
@@ -186,9 +167,10 @@ export function OrkutNav({
                 setMenuOpen(false);
                 logout();
               }}
-              className="flex min-h-[44px] items-center justify-center rounded-2xl bg-white/15 px-3.5 py-2 text-sm font-medium text-white hover:bg-white/25"
+              className="flex w-full items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm font-medium text-[#1f1f1f] transition-colors hover:bg-gray-100/80"
             >
-              Sign Out ({displayName})
+              <LogOut strokeWidth={1.75} className="h-4 w-4 shrink-0 text-gray-600" />
+              <span>Sign Out ({displayName})</span>
             </button>
           </nav>
         </div>

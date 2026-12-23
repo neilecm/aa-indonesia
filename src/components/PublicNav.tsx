@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { Calendar, Globe, HeartHandshake, Info, MapPin, Menu, Phone, ShieldCheck, Users, X } from "lucide-react";
 import { getDictionaries, type Locale } from "@/lib/i18n";
-import { Globe, Menu, ShieldCheck, X } from "./Icons";
 
 export function PublicNav({
   locale,
@@ -22,11 +22,11 @@ export function PublicNav({
   const otherPath = `/${otherLocale}${currentPath}`;
 
   const navItems = [
-    { href: `/${locale}/meetings`, label: t.nav.meetings },
-    { href: `/${locale}/contact`, label: t.nav.contact },
-    { href: `/${locale}/resources`, label: t.nav.resources },
-    { href: `/${locale}/loners`, label: t.nav.loners },
-    { href: `/${locale}/al-anon`, label: t.nav.alAnon },
+    { href: `/${locale}/meetings`, label: t.nav.meetings, icon: MapPin },
+    { href: `/${locale}/contact`, label: t.nav.contact, icon: Phone },
+    { href: `/${locale}/resources`, label: t.nav.resources, icon: Info },
+    { href: `/${locale}/loners`, label: t.nav.loners, icon: Users },
+    { href: `/${locale}/al-anon`, label: t.nav.alAnon, icon: HeartHandshake },
   ];
 
   return (
@@ -48,56 +48,72 @@ export function PublicNav({
         </Link>
 
         <div className="relative flex shrink-0 items-center gap-2">
+          <Link
+            href={otherPath}
+            aria-label={locale === "en" ? "Ganti ke Bahasa Indonesia" : "Switch to English"}
+            className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-[#1f1f1f] transition hover:border-[#0b57d0] hover:text-[#0b57d0]"
+          >
+            {locale.toUpperCase()}
+          </Link>
+
           <button
             type="button"
             onClick={() => setMenuOpen((v) => !v)}
             aria-expanded={menuOpen}
             aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
             data-testid="public-menu-btn"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-[#1f1f1f] transition hover:bg-[#f0f4f9]"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-[#1f1f1f] transition hover:border-[#0b57d0] hover:text-[#0b57d0]"
           >
             {menuOpen ? (
-              <X strokeWidth={1.75} className="h-5 w-5" />
+              <X strokeWidth={1.75} className="h-4 w-4" />
             ) : (
-              <Menu strokeWidth={1.75} className="h-5 w-5" />
+              <Menu strokeWidth={1.75} className="h-4 w-4" />
             )}
           </button>
 
           {menuOpen && (
-            <nav className="absolute right-0 top-12 z-30 flex w-max min-w-[220px] max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-2xl border border-slate-200 bg-white p-2 shadow-lg">
-              {navItems.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setMenuOpen(false)}
-                  className="flex min-h-[40px] items-center whitespace-nowrap rounded-xl px-3.5 py-2 text-sm font-medium text-[#1f1f1f] transition hover:bg-[#e8f0fe] hover:text-[#0b57d0]"
-                >
-                  {item.label}
-                </Link>
-              ))}
+            <nav className="absolute right-0 top-11 z-30 flex w-max min-w-[220px] max-w-[calc(100vw-2rem)] flex-col gap-0.5 rounded-2xl border border-gray-200 bg-white/95 p-2 shadow-sm backdrop-blur-md">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMenuOpen(false)}
+                    className="flex w-full items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-[#1f1f1f] transition-colors hover:bg-gray-100/80"
+                  >
+                    <Icon strokeWidth={1.75} className="h-4 w-4 shrink-0 text-gray-600" />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+
+              <div className="my-1.5 border-t border-gray-100" />
+
               {canManage && (
                 <Link
                   href="/dashboard/meetings"
                   onClick={() => setMenuOpen(false)}
-                  className="flex min-h-[40px] items-center whitespace-nowrap rounded-xl bg-[#f0f4f9] px-3.5 py-2 text-sm font-semibold text-[#1f1f1f] hover:bg-slate-200"
+                  className="flex w-full items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-[#1f1f1f] transition-colors hover:bg-gray-100/80"
                 >
-                  {t.nav.manage}
+                  <Calendar strokeWidth={1.75} className="h-4 w-4 shrink-0 text-gray-600" />
+                  <span>{t.nav.manage}</span>
                 </Link>
               )}
               <Link
                 href={isLoggedIn ? "/community" : "/community/login"}
                 onClick={() => setMenuOpen(false)}
-                className="mt-1 flex min-h-[40px] items-center gap-2 whitespace-nowrap rounded-xl bg-[#0b57d0] px-3.5 py-2 text-sm font-semibold text-white hover:bg-[#0842a0]"
+                className="flex w-full items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-[#1f1f1f] transition-colors hover:bg-gray-100/80"
               >
-                <ShieldCheck strokeWidth={1.75} className="h-4 w-4 shrink-0" />
+                <ShieldCheck strokeWidth={1.75} className="h-4 w-4 shrink-0 text-gray-600" />
                 <span>{isLoggedIn ? t.nav.community : t.nav.login}</span>
               </Link>
               <Link
                 href={otherPath}
                 onClick={() => setMenuOpen(false)}
-                className="mt-1 flex min-h-[40px] items-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 px-3.5 py-2 text-sm font-medium text-[#444746] hover:bg-[#f0f4f9]"
+                className="flex w-full items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-[#1f1f1f] transition-colors hover:bg-gray-100/80"
               >
-                <Globe strokeWidth={1.75} className="h-4 w-4 shrink-0" />
+                <Globe strokeWidth={1.75} className="h-4 w-4 shrink-0 text-gray-600" />
                 <span>{locale === "en" ? "Ganti ke Bahasa Indonesia" : "Switch to English"}</span>
               </Link>
             </nav>

@@ -1,9 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Cake, Search, Users } from "lucide-react";
+import { Cake, Search } from "lucide-react";
 
 interface BirthdayRecord {
   id: string;
@@ -160,13 +159,6 @@ export default function CommunityBirthdaysPage() {
               Celebrating recovery milestones across the fellowship (WIB / Asia-Jakarta time).
             </p>
           </div>
-          <Link
-            href="/community/sponsors"
-            className="inline-flex w-fit shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0b57d0] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#0842a0]"
-          >
-            <Users className="h-3.5 w-3.5" strokeWidth={1.75} />
-            <span>Sponsors</span>
-          </Link>
         </div>
 
         {/* Upcoming Milestones This Month (sorted chronologically) */}

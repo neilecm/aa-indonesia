@@ -6,6 +6,7 @@ import { compressAndUploadMedia } from "@/lib/client-media-compress";
 import { BookOpen, Search } from "@/components/Icons";
 import { MediaAttachmentFields } from "@/components/MediaAttachmentFields";
 import { MediaRenderer } from "@/components/MediaRenderer";
+import { useLanguage } from "@/components/LanguageProvider";
 
 interface BookItem {
   id: string;
@@ -28,14 +29,22 @@ interface BookCategoryItem {
   count: number;
 }
 
+interface ViewerInfo {
+  id: string;
+  role: string;
+}
+
 const CUSTOM_CATEGORY_VALUE = "__custom__";
 
 export default function BookshelfPage() {
   const router = useRouter();
+  const { t } = useLanguage();
   const [books, setBooks] = useState<BookItem[]>([]);
   const [categories, setCategories] = useState<BookCategoryItem[]>([]);
+  const [viewer, setViewer] = useState<ViewerInfo | null>(null);
   const [selectedFilter, setSelectedFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const [title, setTitle] = useState("");
   const [authorName, setAuthorName] = useState("");
@@ -58,9 +67,11 @@ export default function BookshelfPage() {
     const data = (await res.json()) as {
       books?: BookItem[];
       categories?: BookCategoryItem[];
+      viewer?: ViewerInfo;
     };
     setBooks(data.books ?? []);
     if (data.categories) setCategories(data.categories);
+    if (data.viewer) setViewer(data.viewer);
   }
 
   useEffect(() => {
@@ -151,6 +162,26 @@ export default function BookshelfPage() {
     }
   }
 
+  async function deleteBook(id: string) {
+    setDeletingId(id);
+    try {
+      const res = await fetch(`/api/community/books/${id}`, { method: "DELETE" });
+      if (res.ok) {
+        await load();
+      }
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
+  const canDeleteBook = (b: BookItem) =>
+    Boolean(
+      viewer &&
+        (b.user.id === viewer.id ||
+          viewer.role === "ADMIN" ||
+          viewer.role === "SECRETARY")
+    );
+
   return (
     <div className="grid gap-6 lg:grid-cols-3">
       <form
@@ -159,25 +190,22 @@ export default function BookshelfPage() {
       >
         <h1 className="flex items-center gap-2 text-lg font-semibold text-[#1f1f1f]">
           <BookOpen strokeWidth={1.75} className="h-4 w-4 text-[#0b57d0]" />
-          <span>Share Literature & Books</span>
+          <span>{t.books.title}</span>
         </h1>
-        <p className="text-xs text-[#444746]">
-          Pick an existing category or add any new type of literature — it saves to our shared
-          catalog for everyone.
-        </p>
+        <p className="text-xs text-[#444746]">{t.books.subtitle}</p>
 
         <input
           required
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder="Book title"
+          placeholder={t.books.titlePlaceholder}
           className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
         />
         <input
           required
           value={authorName}
           onChange={(e) => setAuthorName(e.target.value)}
-          placeholder="Author"
+          placeholder={t.books.authorPlaceholder}
           className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
         />
 
@@ -197,7 +225,7 @@ export default function BookshelfPage() {
                 </option>
               ))
             )}
-            <option value={CUSTOM_CATEGORY_VALUE}>+ Add New Literature Type...</option>
+            <option value={CUSTOM_CATEGORY_VALUE}>{t.books.addNewType}</option>
           </select>
 
           {categorySelect === CUSTOM_CATEGORY_VALUE && (
@@ -205,7 +233,7 @@ export default function BookshelfPage() {
               required
               value={customCategory}
               onChange={(e) => setCustomCategory(e.target.value)}
-              placeholder="New type (e.g. Psychology, Podcast, Stoicism)"
+              placeholder={t.books.newTypePlaceholder}
               className="w-full rounded-xl border border-[#3b6ea5] bg-[#f0f4f9] px-3 py-2 text-sm"
             />
           )}
@@ -229,7 +257,7 @@ export default function BookshelfPage() {
           rows={3}
           value={reflection}
           onChange={(e) => setReflection(e.target.value)}
-          placeholder="How has this book helped your recovery?"
+          placeholder={t.books.reflectionPlaceholder}
           className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
         />
 
@@ -240,9 +268,10 @@ export default function BookshelfPage() {
           onUrlChange={setMediaUrl}
           statusText={statusText}
           errorText={error}
-          uploadLabel="Book Cover / Video Review"
-          urlPlaceholder="Or paste Cover Image / YouTube URL"
+          uploadLabel={t.books.uploadLabel}
+          urlPlaceholder={t.books.urlPlaceholder}
           testIdPrefix="book-media"
+          stacked
         />
 
         <button
@@ -250,7 +279,7 @@ export default function BookshelfPage() {
           disabled={submitting}
           className="w-full rounded-full bg-[#3b6ea5] py-2.5 text-xs font-semibold text-white transition hover:bg-blue-900 disabled:opacity-50"
         >
-          {submitting ? "Compressing & Sharing..." : "Add to Shared Bookshelf"}
+          {submitting ? t.books.submitting : t.books.submit}
         </button>
       </form>
 
@@ -259,7 +288,7 @@ export default function BookshelfPage() {
         <div className="space-y-3 rounded-3xl border border-blue-200/80 bg-white p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-base font-semibold text-[#1f1f1f]">
-              Literature Catalog ({filteredBooks.length})
+              {t.books.catalogTitle} ({filteredBooks.length})
             </h2>
             <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
               <Search
@@ -269,7 +298,7 @@ export default function BookshelfPage() {
               <input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search books, authors, genres..."
+                placeholder={t.books.searchPlaceholder}
                 className="w-full rounded-full border border-slate-200 bg-[#f0f4f9] py-1.5 pr-3 pl-8 text-xs"
               />
             </div>
@@ -285,7 +314,7 @@ export default function BookshelfPage() {
                   : "bg-[#f0f4f9] text-[#444746] hover:bg-[#e8f0fe]"
               }`}
             >
-              All ({books.length})
+              {t.books.allFilter} ({books.length})
             </button>
             {categories.map((c) => (
               <button
@@ -306,7 +335,7 @@ export default function BookshelfPage() {
 
         {filteredBooks.length === 0 ? (
           <div className="rounded-3xl border border-slate-200/80 bg-white p-6 text-xs text-[#444746]">
-            No literature matches this category yet. Be the first to add one on the left!
+            {t.books.emptyCatalog}
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2">
@@ -324,13 +353,26 @@ export default function BookshelfPage() {
                     >
                       {b.category}
                     </button>
-                    <span className="text-xs font-bold text-amber-500">
-                      {"★".repeat(b.rating)}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-amber-500">
+                        {"★".repeat(b.rating)}
+                      </span>
+                      {canDeleteBook(b) && (
+                        <button
+                          type="button"
+                          onClick={() => deleteBook(b.id)}
+                          disabled={deletingId === b.id}
+                          className="w-fit text-xs font-medium text-red-600 hover:underline disabled:opacity-50"
+                        >
+                          {t.books.deleteBook}
+                        </button>
+                      )}
+                    </div>
                   </div>
                   <h3 className="mt-2 text-base font-semibold text-[#1f1f1f]">{b.title}</h3>
                   <p className="text-xs text-slate-500">
-                    by {b.authorName} • Shared by <strong>{b.user.displayName}</strong>
+                    {t.books.byAuthor} {b.authorName} • {t.books.sharedBy}{" "}
+                    <strong>{b.user.displayName}</strong>
                   </p>
                   <p className="mt-2.5 text-sm text-[#444746]">{b.reflection}</p>
                   <MediaRenderer

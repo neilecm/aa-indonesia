@@ -83,7 +83,11 @@ export async function GET() {
     }),
   ]);
 
-  return NextResponse.json({ books, categories });
+  return NextResponse.json({
+    books,
+    categories,
+    viewer: { id: user.id, role: user.role },
+  });
 }
 
 export async function POST(req: NextRequest) {

@@ -121,6 +121,26 @@ export interface CommunityDict {
     emptyTitle: string;
     emptyBody: string;
   };
+  books: {
+    title: string;
+    subtitle: string;
+    titlePlaceholder: string;
+    authorPlaceholder: string;
+    addNewType: string;
+    newTypePlaceholder: string;
+    reflectionPlaceholder: string;
+    uploadLabel: string;
+    urlPlaceholder: string;
+    submit: string;
+    submitting: string;
+    catalogTitle: string;
+    searchPlaceholder: string;
+    allFilter: string;
+    emptyCatalog: string;
+    byAuthor: string;
+    sharedBy: string;
+    deleteBook: string;
+  };
 }
 
 const EN: CommunityDict = {
@@ -243,6 +263,28 @@ const EN: CommunityDict = {
     emptyTitle: "No matching members found",
     emptyBody: "Try adjusting your search or clearing the active filters.",
   },
+  books: {
+    title: "Share Literature & Books",
+    subtitle:
+      "Pick an existing category or add any new type of literature — it saves to our shared catalog for everyone.",
+    titlePlaceholder: "Book title",
+    authorPlaceholder: "Author",
+    addNewType: "+ Add New Literature Type...",
+    newTypePlaceholder: "New type (e.g. Psychology, Podcast, Stoicism)",
+    reflectionPlaceholder: "How has this book helped your recovery?",
+    uploadLabel: "Book Cover / Video Review",
+    urlPlaceholder: "Or paste Cover Image / YouTube URL",
+    submit: "Add to Shared Bookshelf",
+    submitting: "Compressing & Sharing...",
+    catalogTitle: "Literature Catalog",
+    searchPlaceholder: "Search books, authors, genres...",
+    allFilter: "All",
+    emptyCatalog:
+      "No literature matches this category yet. Be the first to add one on the left!",
+    byAuthor: "by",
+    sharedBy: "Shared by",
+    deleteBook: "Delete",
+  },
 };
 
 const ID: CommunityDict = {
@@ -364,6 +406,28 @@ const ID: CommunityDict = {
     memberPlural: "anggota",
     emptyTitle: "Tidak ada anggota yang cocok",
     emptyBody: "Coba ubah pencarian Anda atau hapus filter yang aktif.",
+  },
+  books: {
+    title: "Bagikan Literatur & Buku",
+    subtitle:
+      "Pilih kategori yang ada atau tambahkan jenis literatur baru — tersimpan di katalog bersama untuk semua.",
+    titlePlaceholder: "Judul buku",
+    authorPlaceholder: "Penulis",
+    addNewType: "+ Tambah Jenis Literatur Baru...",
+    newTypePlaceholder: "Jenis baru (mis. Psikologi, Podcast, Stoikisme)",
+    reflectionPlaceholder: "Bagaimana buku ini membantu pemulihan Anda?",
+    uploadLabel: "Sampul Buku / Video Ulasan",
+    urlPlaceholder: "Atau tempel URL Sampul / YouTube",
+    submit: "Tambah ke Rak Buku Bersama",
+    submitting: "Mengompres & Membagikan...",
+    catalogTitle: "Katalog Literatur",
+    searchPlaceholder: "Cari buku, penulis, genre...",
+    allFilter: "Semua",
+    emptyCatalog:
+      "Belum ada literatur di kategori ini. Jadilah yang pertama menambahkan di sebelah kiri!",
+    byAuthor: "oleh",
+    sharedBy: "Dibagikan oleh",
+    deleteBook: "Hapus",
   },
 };
 

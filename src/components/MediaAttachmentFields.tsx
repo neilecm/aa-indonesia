@@ -15,6 +15,7 @@ interface MediaAttachmentFieldsProps {
   uploadLabel?: string;
   urlPlaceholder?: string;
   testIdPrefix?: string;
+  stacked?: boolean;
 }
 
 /**
@@ -32,12 +33,19 @@ export function MediaAttachmentFields({
   uploadLabel = "Upload Image or Video",
   urlPlaceholder = "Or paste Image / Video / YouTube URL",
   testIdPrefix,
+  stacked = false,
 }: MediaAttachmentFieldsProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   return (
     <div className={compact ? "space-y-1.5" : "space-y-2"}>
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+      <div
+        className={
+          stacked
+            ? "flex flex-col gap-2"
+            : "flex flex-col gap-2 sm:flex-row sm:items-center"
+        }
+      >
         <label
           className={`inline-flex w-fit shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-[#f0f4f9] text-xs font-medium text-[#0b57d0] transition hover:bg-[#e8f0fe] ${
             compact ? "px-3 py-2 sm:py-1.5" : "px-3.5 py-2"

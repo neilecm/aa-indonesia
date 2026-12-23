@@ -34,6 +34,7 @@ export async function POST(
     const poll = await prisma.communityPoll.create({
       data: {
         communityId: id,
+        creatorId: user.id,
         question: body.pollQuestion.trim(),
         options: { create: cleanOptions.map((label) => ({ label })) },
       },

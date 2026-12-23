@@ -60,6 +60,8 @@ export default async function BookDetailPage({
       polls={book.polls.map((poll) => ({
         id: poll.id,
         question: poll.question,
+        creatorId: poll.creatorId,
+        canDelete: poll.creatorId === user.id || isPrivilegedRole(user.role),
         userVoteOptionId: poll.votes[0]?.optionId ?? null,
         options: poll.options.map((opt) => ({
           id: opt.id,

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { getApprovedUser } from "@/lib/auth";
+import { getApprovedUser, isPrivilegedRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { CommunityDetailClient } from "@/components/CommunityDetailClient";
 import { DeleteCommunityButton } from "@/components/DeleteCommunityButton";
@@ -98,6 +98,8 @@ export default async function CommunityDetailPage({
         polls={community.polls.map((p) => ({
           id: p.id,
           question: p.question,
+          creatorId: p.creatorId,
+          canDelete: p.creatorId === user.id || isPrivilegedRole(user.role),
           userVoteOptionId: p.votes[0]?.optionId ?? null,
           options: p.options.map((o) => ({
             id: o.id,

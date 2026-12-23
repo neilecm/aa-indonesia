@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -23,6 +23,8 @@ export interface BookDetailPost {
 export interface BookDetailPoll {
   id: string;
   question: string;
+  creatorId: string;
+  canDelete: boolean;
   userVoteOptionId: string | null;
   options: { id: string; label: string; voteCount: number }[];
 }
@@ -65,6 +67,11 @@ export function BookDetailClient({
   const [postError, setPostError] = useState("");
   const [posting, setPosting] = useState(false);
 
+  const [pollList, setPollList] = useState<BookDetailPoll[]>(polls);
+  useEffect(() => {
+    setPollList(polls);
+  }, [polls]);
+
   const [pollQuestion, setPollQuestion] = useState("");
   const [pollOptionsText, setPollOptionsText] = useState("");
   const [pollError, setPollError] = useState("");
@@ -72,6 +79,8 @@ export function BookDetailClient({
 
   const [deletingBook, setDeletingBook] = useState(false);
   const [deletingPostId, setDeletingPostId] = useState<string | null>(null);
+  const [deletingPollId, setDeletingPollId] = useState<string | null>(null);
+  const [pollDeleteError, setPollDeleteError] = useState<Record<string, string>>({});
   const [votingPollId, setVotingPollId] = useState<string | null>(null);
 
   const canDeleteBook = book.user.id === currentUserId || isPrivileged;
@@ -192,6 +201,34 @@ export function BookDetailClient({
       }
     } finally {
       setVotingPollId(null);
+    }
+  }
+
+  async function handleDeletePoll(pollId: string) {
+    if (!window.confirm(t.books.deletePollConfirm)) return;
+    setPollDeleteError((prev) => ({ ...prev, [pollId]: "" }));
+    setDeletingPollId(pollId);
+    try {
+      const res = await fetch(`/api/community/books/${book.id}/polls/${pollId}`, {
+        method: "DELETE",
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setPollDeleteError((prev) => ({
+          ...prev,
+          [pollId]: data.error || t.books.deletePollError,
+        }));
+        return;
+      }
+      setPollList((prev) => prev.filter((p) => p.id !== pollId));
+      router.refresh();
+    } catch {
+      setPollDeleteError((prev) => ({
+        ...prev,
+        [pollId]: t.books.deletePollError,
+      }));
+    } finally {
+      setDeletingPollId(null);
     }
   }
 
@@ -376,16 +413,18 @@ export function BookDetailClient({
             </button>
           </form>
 
-          {polls.length === 0 ? (
+          {pollList.length === 0 ? (
             <div className="rounded-3xl border border-slate-200/80 bg-white p-5 text-xs text-[#444746]">
               {t.books.noPolls}
             </div>
           ) : (
-            polls.map((poll) => {
+            pollList.map((poll) => {
               const totalVotes = poll.options.reduce(
                 (sum, opt) => sum + opt.voteCount,
                 0
               );
+              const showDelete =
+                poll.canDelete || poll.creatorId === currentUserId || isPrivileged;
               return (
                 <div
                   key={poll.id}
@@ -395,11 +434,28 @@ export function BookDetailClient({
                     <h3 className="text-sm font-semibold text-[#1f1f1f]">
                       {poll.question}
                     </h3>
-                    <span className="shrink-0 text-[11px] text-[#444746]">
-                      {totalVotes}{" "}
-                      {totalVotes === 1 ? t.books.voteLabel : t.books.votesLabel}
-                    </span>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span className="text-[11px] text-[#444746]">
+                        {totalVotes}{" "}
+                        {totalVotes === 1 ? t.books.voteLabel : t.books.votesLabel}
+                      </span>
+                      {showDelete && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeletePoll(poll.id)}
+                          disabled={deletingPollId === poll.id}
+                          className="w-fit text-xs font-medium text-red-600 hover:underline disabled:opacity-50"
+                        >
+                          {t.books.deleteBook}
+                        </button>
+                      )}
+                    </div>
                   </div>
+                  {pollDeleteError[poll.id] && (
+                    <p className="text-xs font-medium text-red-700">
+                      {pollDeleteError[poll.id]}
+                    </p>
+                  )}
                   <div className="space-y-2">
                     {poll.options.map((opt) => {
                       const pct =

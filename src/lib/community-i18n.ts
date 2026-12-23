@@ -154,6 +154,8 @@ export interface CommunityDict {
     noPolls: string;
     voteLabel: string;
     votesLabel: string;
+    deletePollConfirm: string;
+    deletePollError: string;
   };
   media: {
     uploadLabel: string;
@@ -321,6 +323,8 @@ const EN: CommunityDict = {
     noPolls: "No polls yet.",
     voteLabel: "vote",
     votesLabel: "votes",
+    deletePollConfirm: "Delete this poll and all its votes?",
+    deletePollError: "Failed to delete poll.",
   },
   media: {
     uploadLabel: "Upload Image or Video",
@@ -488,6 +492,8 @@ const ID: CommunityDict = {
     noPolls: "Belum ada jajak pendapat.",
     voteLabel: "suara",
     votesLabel: "suara",
+    deletePollConfirm: "Hapus jajak pendapat ini beserta semua suaranya?",
+    deletePollError: "Gagal menghapus jajak pendapat.",
   },
   media: {
     uploadLabel: "Unggah Gambar atau Video",

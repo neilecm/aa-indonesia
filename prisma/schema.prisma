@@ -111,6 +111,7 @@ model User {
   forumTopics          ForumTopic[]
   forumReplies         ForumReply[]
   pollVotes            PollVote[]
+  communityPolls       CommunityPoll[]
   scrapsSent           Scrap[]             @relation("ScrapsSent")
   scrapsReceived       Scrap[]             @relation("ScrapsReceived")
   gratitudeSent        GratitudeNote[]     @relation("GratitudeSent")
@@ -339,6 +340,8 @@ model CommunityPoll {
   id          String       @id @default(cuid())
   communityId String
   community   Community    @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  creatorId   String?
+  creator     User?        @relation(fields: [creatorId], references: [id], onDelete: SetNull)
   question    String
   isOpen      Boolean      @default(true)
   createdAt   DateTime     @default(now())

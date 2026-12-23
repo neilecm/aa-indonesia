@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Pin } from "./Icons";
 import {
@@ -42,12 +42,20 @@ export function CommunityDetailClient({
   polls: {
     id: string;
     question: string;
+    creatorId: string | null;
+    canDelete: boolean;
     userVoteOptionId: string | null;
     options: { id: string; label: string; voteCount: number }[];
   }[];
 }) {
   const router = useRouter();
   const { t } = useLanguage();
+  const [pollList, setPollList] = useState(polls);
+  useEffect(() => {
+    setPollList(polls);
+  }, [polls]);
+  const [deletingPollId, setDeletingPollId] = useState<string | null>(null);
+  const [pollDeleteError, setPollDeleteError] = useState<Record<string, string>>({});
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [youtubeUrl, setYoutubeUrl] = useState("");
@@ -139,6 +147,35 @@ export function CommunityDetailClient({
       body: JSON.stringify({ optionId }),
     });
     router.refresh();
+  }
+
+  async function deletePoll(pollId: string) {
+    if (!window.confirm(t.books.deletePollConfirm)) return;
+    setPollDeleteError((prev) => ({ ...prev, [pollId]: "" }));
+    setDeletingPollId(pollId);
+    try {
+      const res = await fetch(
+        `/api/community/groups/${communityId}/polls/${pollId}`,
+        { method: "DELETE" }
+      );
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setPollDeleteError((prev) => ({
+          ...prev,
+          [pollId]: data.error || t.books.deletePollError,
+        }));
+        return;
+      }
+      setPollList((prev) => prev.filter((p) => p.id !== pollId));
+      router.refresh();
+    } catch {
+      setPollDeleteError((prev) => ({
+        ...prev,
+        [pollId]: t.books.deletePollError,
+      }));
+    } finally {
+      setDeletingPollId(null);
+    }
   }
 
   async function replyTopic(topicId: string) {
@@ -362,11 +399,30 @@ export function CommunityDetailClient({
         <div className="rounded-3xl border border-blue-200/80 bg-white p-5">
           <h2 className="text-sm font-semibold text-[#3b6ea5]">Community Polls</h2>
           <div className="mt-3 space-y-4">
-            {polls.map((poll) => {
+            {pollList.map((poll) => {
               const total = poll.options.reduce((s, o) => s + o.voteCount, 0);
+              const showDelete =
+                poll.canDelete || poll.creatorId === currentUserId;
               return (
                 <div key={poll.id} className="rounded-2xl bg-[#f0f4f9] p-3.5">
-                  <p className="text-xs font-semibold text-[#1f1f1f]">{poll.question}</p>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p className="text-xs font-semibold text-[#1f1f1f]">{poll.question}</p>
+                    {showDelete && (
+                      <button
+                        type="button"
+                        onClick={() => deletePoll(poll.id)}
+                        disabled={deletingPollId === poll.id}
+                        className="w-fit shrink-0 text-xs font-medium text-red-600 hover:underline disabled:opacity-50"
+                      >
+                        {t.books.deleteBook}
+                      </button>
+                    )}
+                  </div>
+                  {pollDeleteError[poll.id] && (
+                    <p className="mt-1 text-xs font-medium text-red-700">
+                      {pollDeleteError[poll.id]}
+                    </p>
+                  )}
                   <div className="mt-2.5 space-y-2">
                     {poll.options.map((opt) => {
                       const pct = total > 0 ? Math.round((opt.voteCount / total) * 100) : 0;

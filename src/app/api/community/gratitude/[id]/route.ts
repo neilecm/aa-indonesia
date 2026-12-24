@@ -1,6 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getApprovedUser } from "@/lib/auth";
+import { decryptText, encryptText } from "@/lib/crypto";
+
+function parseStoredItems(raw: string): string[] {
+  const plain = raw.startsWith("enc:v1:") ? decryptText(raw) ?? "[]" : raw;
+  try {
+    const parsed = JSON.parse(plain);
+    if (Array.isArray(parsed)) {
+      return parsed.filter((x): x is string => typeof x === "string" && x.trim().length > 0);
+    }
+  } catch {
+    // fallback
+  }
+  return plain
+    .split("\n")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 3);
+}
 
 export async function PATCH(
   req: NextRequest,
@@ -12,9 +30,54 @@ export async function PATCH(
   }
 
   const { id } = await context.params;
+  const body = (await req.json()) as {
+    approved?: boolean;
+    hidden?: boolean;
+    items?: unknown[];
+    isPublic?: boolean;
+  };
+
+  if (body.items !== undefined || body.isPublic !== undefined) {
+    const entry = await prisma.gratitudeEntry.findUnique({ where: { id } });
+    if (entry) {
+      if (entry.userId !== viewer.id) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+
+      const nextItems = Array.isArray(body.items)
+        ? body.items
+            .map((x) => (typeof x === "string" ? x.trim().slice(0, 240) : ""))
+            .filter(Boolean)
+            .slice(0, 3)
+        : parseStoredItems(entry.items);
+
+      if (nextItems.length === 0) {
+        return NextResponse.json({ error: "Please enter at least 1 gratitude item." }, { status: 400 });
+      }
+
+      const nextPublic = typeof body.isPublic === "boolean" ? body.isPublic : entry.isPublic;
+      const serialized = JSON.stringify(nextItems);
+      const storedItems = nextPublic ? serialized : (encryptText(serialized) ?? serialized);
+
+      const updated = await prisma.gratitudeEntry.update({
+        where: { id },
+        data: { items: storedItems, isPublic: nextPublic },
+      });
+
+      return NextResponse.json({
+        entry: {
+          id: updated.id,
+          dateKey: updated.dateKey,
+          items: nextItems,
+          isPublic: updated.isPublic,
+        },
+      });
+    }
+  }
+
   const note = await prisma.gratitudeNote.findUnique({ where: { id } });
   if (!note) {
-    return NextResponse.json({ error: "Note not found." }, { status: 404 });
+    return NextResponse.json({ error: "Entry not found." }, { status: 404 });
   }
 
   if (note.recipientId !== viewer.id && viewer.role !== "ADMIN" && viewer.role !== "SECRETARY") {
@@ -24,7 +87,6 @@ export async function PATCH(
     );
   }
 
-  const body = (await req.json()) as { approved?: boolean; hidden?: boolean };
   const updated = await prisma.gratitudeNote.update({
     where: { id },
     data: {

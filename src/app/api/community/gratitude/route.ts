@@ -59,13 +59,13 @@ export async function GET() {
   const [myRows, publicRows] = await Promise.all([
     prisma.gratitudeEntry.findMany({
       where: { userId: user.id },
-      orderBy: { dateKey: "desc" },
-      take: 30,
+      orderBy: [{ dateKey: "desc" }, { createdAt: "desc" }],
+      take: 100,
     }),
     prisma.gratitudeEntry.findMany({
       where: { isPublic: true },
       include: { user: { select: { displayName: true } } },
-      orderBy: [{ dateKey: "desc" }, { updatedAt: "desc" }],
+      orderBy: [{ dateKey: "desc" }, { createdAt: "desc" }],
       take: 30,
     }),
   ]);
@@ -75,10 +75,11 @@ export async function GET() {
     dateKey: r.dateKey,
     items: parseItems(r.items),
     isPublic: r.isPublic,
+    createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),
   }));
 
-  const todayEntry = history.find((r) => r.dateKey === todayKey) ?? null;
+  const todayEntries = history.filter((r) => r.dateKey === todayKey);
   const streak = computeStreak(
     myRows.map((r) => r.dateKey),
     todayKey
@@ -93,20 +94,22 @@ export async function GET() {
 
   return NextResponse.json({
     todayKey,
-    todayEntry,
+    todayEntries,
+    todayEntry: todayEntries[0] ?? null,
     streak,
     history: history.filter((r) => r.dateKey !== todayKey),
     fellowship,
   });
 }
 
-async function upsertDailyGratitude(req: NextRequest) {
+async function createDailyGratitude(req: NextRequest) {
   const user = await getApprovedUser();
   if (!user) {
     return NextResponse.json({ error: "Approved member login required." }, { status: 401 });
   }
 
   const body = (await req.json()) as {
+    id?: string;
     items?: unknown[];
     isPublic?: boolean;
   };
@@ -127,24 +130,49 @@ async function upsertDailyGratitude(req: NextRequest) {
   const serialized = JSON.stringify(items);
   const storedItems = isPublic ? serialized : (encryptText(serialized) ?? serialized);
 
-  const entry = await prisma.gratitudeEntry.upsert({
-    where: { userId_dateKey: { userId: user.id, dateKey: todayKey } },
-    update: { items: storedItems, isPublic },
-    create: { userId: user.id, dateKey: todayKey, items: storedItems, isPublic },
+  if (typeof body.id === "string" && body.id.trim()) {
+    const existing = await prisma.gratitudeEntry.findUnique({ where: { id: body.id.trim() } });
+    if (!existing) {
+      return NextResponse.json({ error: "Entry not found." }, { status: 404 });
+    }
+    if (existing.userId !== user.id) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    const updated = await prisma.gratitudeEntry.update({
+      where: { id: existing.id },
+      data: { items: storedItems, isPublic },
+    });
+    return NextResponse.json({
+      entry: {
+        id: updated.id,
+        dateKey: updated.dateKey,
+        items,
+        isPublic: updated.isPublic,
+        createdAt: updated.createdAt.toISOString(),
+      },
+    });
+  }
+
+  const entry = await prisma.gratitudeEntry.create({
+    data: { userId: user.id, dateKey: todayKey, items: storedItems, isPublic },
   });
 
-  return NextResponse.json({
-    entry: {
-      id: entry.id,
-      dateKey: entry.dateKey,
-      items,
-      isPublic: entry.isPublic,
+  return NextResponse.json(
+    {
+      entry: {
+        id: entry.id,
+        dateKey: entry.dateKey,
+        items,
+        isPublic: entry.isPublic,
+        createdAt: entry.createdAt.toISOString(),
+      },
     },
-  });
+    { status: 201 }
+  );
 }
 
 export async function PUT(req: NextRequest) {
-  return upsertDailyGratitude(req);
+  return createDailyGratitude(req);
 }
 
 export async function POST(req: NextRequest) {
@@ -158,9 +186,9 @@ export async function POST(req: NextRequest) {
     youtubeUrl?: string;
   };
 
-  // Daily Gratitude List upsert when `items` is provided (or no `recipientId`)
+  // Daily Gratitude List create when `items` is provided (or no `recipientId`)
   if (Array.isArray(body.items) || !body.recipientId) {
-    return upsertDailyGratitude(req);
+    return createDailyGratitude(req);
   }
 
   const author = await getApprovedUser();

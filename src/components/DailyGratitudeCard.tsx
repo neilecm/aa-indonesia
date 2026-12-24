@@ -9,6 +9,7 @@ interface DailyEntry {
   dateKey: string;
   items: string[];
   isPublic: boolean;
+  createdAt?: string;
 }
 
 interface FellowshipEntry {
@@ -25,18 +26,21 @@ export function DailyGratitudeCard() {
   const [tab, setTab] = useState<"mine" | "fellowship">("mine");
   const [loading, setLoading] = useState(true);
   const [todayKey, setTodayKey] = useState("");
-  const [todayEntry, setTodayEntry] = useState<DailyEntry | null>(null);
+  const [todayEntries, setTodayEntries] = useState<DailyEntry[]>([]);
   const [streak, setStreak] = useState(0);
   const [history, setHistory] = useState<DailyEntry[]>([]);
   const [fellowship, setFellowship] = useState<FellowshipEntry[]>([]);
 
-  const [editing, setEditing] = useState(false);
+  const [showAddForm, setShowAddForm] = useState(true);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [item1, setItem1] = useState("");
   const [item2, setItem2] = useState("");
   const [item3, setItem3] = useState("");
   const [isPublic, setIsPublic] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [busyEntryId, setBusyEntryId] = useState<string | null>(null);
+  const [entryError, setEntryError] = useState<Record<string, string>>({});
   const [showPast, setShowPast] = useState(false);
 
   async function load() {
@@ -44,28 +48,22 @@ export function DailyGratitudeCard() {
     if (res.ok) {
       const data = (await res.json()) as {
         todayKey: string;
-        todayEntry: DailyEntry | null;
+        todayEntries?: DailyEntry[];
+        todayEntry?: DailyEntry | null;
         streak: number;
         history: DailyEntry[];
         fellowship: FellowshipEntry[];
       };
+      const nextToday = data.todayEntries ?? (data.todayEntry ? [data.todayEntry] : []);
       setTodayKey(data.todayKey);
-      setTodayEntry(data.todayEntry);
+      setTodayEntries(nextToday);
       setStreak(data.streak);
       setHistory(data.history ?? []);
       setFellowship(data.fellowship ?? []);
-      if (data.todayEntry) {
-        setItem1(data.todayEntry.items[0] ?? "");
-        setItem2(data.todayEntry.items[1] ?? "");
-        setItem3(data.todayEntry.items[2] ?? "");
-        setIsPublic(data.todayEntry.isPublic);
-        setEditing(false);
+      if (nextToday.length === 0) {
+        setShowAddForm(true);
       } else {
-        setItem1("");
-        setItem2("");
-        setItem3("");
-        setIsPublic(false);
-        setEditing(true);
+        setShowAddForm(false);
       }
     }
     setLoading(false);
@@ -75,8 +73,40 @@ export function DailyGratitudeCard() {
     load();
   }, []);
 
+  function openAddForm() {
+    setEditingId(null);
+    setItem1("");
+    setItem2("");
+    setItem3("");
+    setIsPublic(false);
+    setError("");
+    setShowAddForm(true);
+  }
+
+  function startEdit(entry: DailyEntry) {
+    setShowAddForm(true);
+    setEditingId(entry.id);
+    setItem1(entry.items[0] ?? "");
+    setItem2(entry.items[1] ?? "");
+    setItem3(entry.items[2] ?? "");
+    setIsPublic(entry.isPublic);
+    setError("");
+  }
+
+  function cancelForm() {
+    if (saving) return;
+    setEditingId(null);
+    setItem1("");
+    setItem2("");
+    setItem3("");
+    setIsPublic(false);
+    setError("");
+    setShowAddForm(todayEntries.length === 0);
+  }
+
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
+    if (saving) return;
     const items = [item1, item2, item3].map((s) => s.trim()).filter(Boolean);
     if (items.length === 0) {
       setError(isId ? "Isi minimal 1 hal yang Anda syukuri." : "Please enter at least 1 gratitude item.");
@@ -84,29 +114,95 @@ export function DailyGratitudeCard() {
     }
     setSaving(true);
     setError("");
-    const res = await fetch("/api/community/gratitude", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ items, isPublic }),
-    });
-    setSaving(false);
-    if (!res.ok) {
-      const d = (await res.json().catch(() => ({}))) as { error?: string };
-      setError(d.error || "Failed to save.");
-      return;
+    try {
+      const url = editingId ? `/api/community/gratitude/${editingId}` : "/api/community/gratitude";
+      const method = editingId ? "PATCH" : "POST";
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items, isPublic }),
+      });
+      if (!res.ok) {
+        const d = (await res.json().catch(() => ({}))) as { error?: string };
+        setError(d.error || (isId ? "Gagal menyimpan." : "Failed to save."));
+        return;
+      }
+      setEditingId(null);
+      setItem1("");
+      setItem2("");
+      setItem3("");
+      setIsPublic(false);
+      await load();
+    } catch {
+      setError(isId ? "Gagal menyimpan." : "Failed to save.");
+    } finally {
+      setSaving(false);
     }
-    await load();
+  }
+
+  async function toggleVisibility(entry: DailyEntry) {
+    if (busyEntryId === entry.id) return;
+    setEntryError((prev) => ({ ...prev, [entry.id]: "" }));
+    setBusyEntryId(entry.id);
+    try {
+      const res = await fetch(`/api/community/gratitude/${entry.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isPublic: !entry.isPublic }),
+      });
+      if (!res.ok) {
+        const d = (await res.json().catch(() => ({}))) as { error?: string };
+        setEntryError((prev) => ({
+          ...prev,
+          [entry.id]: d.error || (isId ? "Gagal mengubah visibilitas." : "Failed to update visibility."),
+        }));
+        return;
+      }
+      await load();
+    } catch {
+      setEntryError((prev) => ({
+        ...prev,
+        [entry.id]: isId ? "Gagal mengubah visibilitas." : "Failed to update visibility.",
+      }));
+    } finally {
+      setBusyEntryId(null);
+    }
   }
 
   async function handleDelete(id: string) {
-    const res = await fetch(`/api/community/gratitude/${id}`, { method: "DELETE" });
-    if (res.ok) {
+    if (busyEntryId === id) return;
+    const confirmMsg = isId
+      ? "Hapus catatan syukur ini secara permanen?"
+      : "Delete this gratitude entry permanently?";
+    if (!window.confirm(confirmMsg)) return;
+    setEntryError((prev) => ({ ...prev, [id]: "" }));
+    setBusyEntryId(id);
+    try {
+      const res = await fetch(`/api/community/gratitude/${id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const d = (await res.json().catch(() => ({}))) as { error?: string };
+        setEntryError((prev) => ({
+          ...prev,
+          [id]: d.error || (isId ? "Gagal menghapus catatan." : "Failed to delete entry."),
+        }));
+        return;
+      }
+      if (editingId === id) {
+        setEditingId(null);
+      }
       await load();
+    } catch {
+      setEntryError((prev) => ({
+        ...prev,
+        [id]: isId ? "Gagal menghapus catatan." : "Failed to delete entry.",
+      }));
+    } finally {
+      setBusyEntryId(null);
     }
   }
 
   return (
-    <section className="rounded-3xl border border-slate-200/80 bg-white p-6">
+    <section className="rounded-3xl border border-slate-200/80 bg-white p-6" data-testid="daily-gratitude-card">
       {/* Header Row */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -114,7 +210,10 @@ export function DailyGratitudeCard() {
             {isId ? "Syukur Harian" : "Daily Gratitude"}
           </h2>
           {streak > 0 && (
-            <span className="rounded-md bg-[#f0f4f9] px-2 py-0.5 text-[11px] font-semibold text-[#0b57d0]">
+            <span
+              data-testid="gratitude-streak"
+              className="rounded-md bg-[#f0f4f9] px-2 py-0.5 text-[11px] font-semibold text-[#0b57d0]"
+            >
               {isId ? `Hari ke-${streak}` : `Day ${streak}`}
             </span>
           )}
@@ -150,53 +249,28 @@ export function DailyGratitudeCard() {
         <p className="mt-3 text-xs text-[#444746]">{isId ? "Memuat..." : "Loading..."}</p>
       ) : tab === "mine" ? (
         <div className="mt-4 space-y-4">
-          {!editing && todayEntry ? (
-            <div className="rounded-xl border border-slate-200 bg-[#f8f9fa] p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="font-semibold text-[#1f1f1f]">
-                  {todayEntry.dateKey} ·{" "}
-                  <span className="inline-flex items-center gap-1 font-medium text-[#444746]">
-                    {todayEntry.isPublic ? (
-                      <>
-                        <Users className="h-3 w-3 text-[#0b57d0]" />
-                        {isId ? "Dibagikan ke Persekutuan" : "Shared with Fellowship"}
-                      </>
-                    ) : (
-                      <>
-                        <Lock className="h-3 w-3" />
-                        {isId ? "Privat untuk saya" : "Private to me"}
-                      </>
-                    )}
-                  </span>
-                </span>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setEditing(true)}
-                    className="text-xs font-semibold text-[#0b57d0] hover:underline"
-                  >
-                    {isId ? "Edit" : "Edit"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(todayEntry.id)}
-                    className="text-xs font-semibold text-rose-700 hover:underline"
-                  >
-                    {isId ? "Hapus" : "Delete"}
-                  </button>
-                </div>
-              </div>
-              <ol className="mt-2.5 list-inside list-decimal space-y-1 text-xs text-[#1f1f1f]">
-                {todayEntry.items.map((it, idx) => (
-                  <li key={idx}>{it}</li>
-                ))}
-              </ol>
-            </div>
-          ) : (
+          {!showAddForm && (
+            <button
+              type="button"
+              onClick={openAddForm}
+              data-testid="add-gratitude-entry-btn"
+              className="inline-flex w-fit items-center rounded-xl bg-[#0b57d0] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#0842a0]"
+            >
+              {isId ? "+ Tambah Catatan Syukur" : "+ Add Gratitude Entry"}
+            </button>
+          )}
+
+          {showAddForm && (
             <form onSubmit={handleSave} className="space-y-3 rounded-xl border border-slate-200 bg-[#f8f9fa] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-medium text-[#444746]">
-                  {isId ? "Apa 3 hal yang Anda syukuri hari ini?" : "What are 3 things you're grateful for today?"}
+                  {editingId
+                    ? isId
+                      ? "Edit catatan syukur"
+                      : "Edit gratitude entry"
+                    : isId
+                      ? "Apa 3 hal yang Anda syukuri hari ini?"
+                      : "What are 3 things you're grateful for today?"}
                 </p>
                 {todayKey && <span className="text-[11px] text-slate-400">{todayKey} WIB</span>}
               </div>
@@ -240,21 +314,109 @@ export function DailyGratitudeCard() {
                 <button
                   type="submit"
                   disabled={saving}
+                  data-testid="save-gratitude-btn"
                   className="inline-flex w-fit shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-[#0b57d0] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#0842a0] disabled:opacity-50"
                 >
-                  {saving ? (isId ? "Menyimpan..." : "Saving...") : isId ? "Simpan Syukur" : "Save Gratitude"}
+                  {saving
+                    ? isId
+                      ? "Menyimpan..."
+                      : "Saving..."
+                    : editingId
+                      ? isId
+                        ? "Simpan Perubahan"
+                        : "Save Changes"
+                      : isId
+                        ? "Simpan Syukur"
+                        : "Save Gratitude"}
                 </button>
-                {todayEntry && (
+                {(todayEntries.length > 0 || editingId) && (
                   <button
                     type="button"
-                    onClick={() => setEditing(false)}
-                    className="inline-flex w-fit items-center rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-[#444746]"
+                    disabled={saving}
+                    onClick={cancelForm}
+                    className="inline-flex w-fit items-center rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-[#444746] hover:bg-slate-100 disabled:opacity-50"
                   >
                     {isId ? "Batal" : "Cancel"}
                   </button>
                 )}
               </div>
             </form>
+          )}
+
+          {todayEntries.length > 0 && (
+            <div className="space-y-2.5" data-testid="today-gratitude-list">
+              {todayEntries.map((entry) => (
+                <div
+                  key={entry.id}
+                  data-testid={`gratitude-entry-${entry.id}`}
+                  className="rounded-xl border border-slate-200 bg-[#f8f9fa] p-4"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-[#1f1f1f]">
+                        {entry.dateKey}
+                        {entry.createdAt
+                          ? ` • ${new Date(entry.createdAt).toLocaleTimeString("en-GB", {
+                              timeZone: "Asia/Jakarta",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })} WIB`
+                          : ""}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={busyEntryId === entry.id}
+                        onClick={() => toggleVisibility(entry)}
+                        data-testid={`toggle-gratitude-vis-${entry.id}`}
+                        className="inline-flex w-fit items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#444746] transition hover:border-[#0b57d0] hover:text-[#0b57d0] disabled:opacity-50"
+                      >
+                        {entry.isPublic ? (
+                          <>
+                            <Users className="h-3 w-3 text-[#0b57d0]" />
+                            {isId ? "Dibagikan ke Persekutuan" : "Shared with Fellowship"}
+                          </>
+                        ) : (
+                          <>
+                            <Lock className="h-3 w-3" />
+                            {isId ? "Privat" : "Private"}
+                          </>
+                        )}
+                      </button>
+                    </div>
+                    <div className="flex gap-2.5">
+                      <button
+                        type="button"
+                        disabled={busyEntryId === entry.id}
+                        onClick={() => startEdit(entry)}
+                        data-testid={`edit-gratitude-${entry.id}`}
+                        className="w-fit text-xs font-semibold text-[#0b57d0] hover:underline disabled:opacity-50"
+                      >
+                        {isId ? "Edit" : "Edit"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyEntryId === entry.id}
+                        onClick={() => handleDelete(entry.id)}
+                        data-testid={`delete-gratitude-${entry.id}`}
+                        className="w-fit text-xs font-semibold text-rose-700 hover:underline disabled:opacity-50"
+                      >
+                        {isId ? "Hapus" : "Delete"}
+                      </button>
+                    </div>
+                  </div>
+                  <ol className="mt-2.5 list-inside list-decimal space-y-1 text-xs text-[#1f1f1f]">
+                    {entry.items.map((it, idx) => (
+                      <li key={idx}>{it}</li>
+                    ))}
+                  </ol>
+                  {entryError[entry.id] && (
+                    <p role="alert" className="mt-2 text-xs font-medium text-rose-700">
+                      {entryError[entry.id]}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
           )}
 
           {/* Collapsible Past Entries */}
@@ -274,21 +436,57 @@ export function DailyGratitudeCard() {
                 <div className="mt-2.5 space-y-2">
                   {history.map((h) => (
                     <div key={h.id} className="rounded-lg border border-slate-200 bg-[#f8f9fa] p-3 text-xs">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-[#1f1f1f]">{h.dateKey}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(h.id)}
-                          className="text-[11px] text-rose-700 hover:underline"
-                        >
-                          {isId ? "Hapus" : "Delete"}
-                        </button>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-[#1f1f1f]">{h.dateKey}</span>
+                          <button
+                            type="button"
+                            disabled={busyEntryId === h.id}
+                            onClick={() => toggleVisibility(h)}
+                            className="inline-flex w-fit items-center gap-1 rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-[#444746] hover:border-[#0b57d0]"
+                          >
+                            {h.isPublic ? (
+                              <>
+                                <Users className="h-2.5 w-2.5 text-[#0b57d0]" />
+                                {isId ? "Persekutuan" : "Shared with Fellowship"}
+                              </>
+                            ) : (
+                              <>
+                                <Lock className="h-2.5 w-2.5" />
+                                {isId ? "Privat" : "Private"}
+                              </>
+                            )}
+                          </button>
+                        </div>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            disabled={busyEntryId === h.id}
+                            onClick={() => startEdit(h)}
+                            className="w-fit text-[11px] font-semibold text-[#0b57d0] hover:underline disabled:opacity-50"
+                          >
+                            {isId ? "Edit" : "Edit"}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyEntryId === h.id}
+                            onClick={() => handleDelete(h.id)}
+                            className="w-fit text-[11px] font-semibold text-rose-700 hover:underline disabled:opacity-50"
+                          >
+                            {isId ? "Hapus" : "Delete"}
+                          </button>
+                        </div>
                       </div>
                       <ol className="mt-1.5 list-inside list-decimal space-y-0.5 text-[#444746]">
                         {h.items.map((it, idx) => (
                           <li key={idx}>{it}</li>
                         ))}
                       </ol>
+                      {entryError[h.id] && (
+                        <p role="alert" className="mt-1.5 text-[11px] font-medium text-rose-700">
+                          {entryError[h.id]}
+                        </p>
+                      )}
                     </div>
                   ))}
                 </div>

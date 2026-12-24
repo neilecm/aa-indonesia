@@ -225,6 +225,20 @@ export interface CommunityDict {
     contactPublished: string;
     contactUpdated: string;
   };
+  postActions: {
+    edit: string;
+    delete: string;
+    saveChanges: string;
+    saving: string;
+    cancel: string;
+    deleteConfirm: string;
+    deleteError: string;
+    editError: string;
+    contentOrMediaRequired: string;
+    topicTitleRequired: string;
+    removeMedia: string;
+    currentMediaAttached: string;
+  };
 }
 
 const EN: CommunityDict = {
@@ -476,6 +490,20 @@ const EN: CommunityDict = {
     contactPublished: "Contact published.",
     contactUpdated: "Contact updated.",
   },
+  postActions: {
+    edit: "Edit",
+    delete: "Delete",
+    saveChanges: "Save Changes",
+    saving: "Saving...",
+    cancel: "Cancel",
+    deleteConfirm: "Delete this post permanently?",
+    deleteError: "Could not delete post. Please try again.",
+    editError: "Could not save changes. Please try again.",
+    contentOrMediaRequired: "Please enter a message or attach an image/video.",
+    topicTitleRequired: "Please enter a topic title.",
+    removeMedia: "Remove current attachment",
+    currentMediaAttached: "Current attachment kept unless replaced or removed.",
+  },
 };
 
 const ID: CommunityDict = {
@@ -726,6 +754,20 @@ const ID: CommunityDict = {
     meetingUpdated: "Pertemuan diperbarui.",
     contactPublished: "Kontak diterbitkan.",
     contactUpdated: "Kontak diperbarui.",
+  },
+  postActions: {
+    edit: "Edit",
+    delete: "Hapus",
+    saveChanges: "Simpan Perubahan",
+    saving: "Menyimpan...",
+    cancel: "Batal",
+    deleteConfirm: "Hapus kiriman ini secara permanen?",
+    deleteError: "Gagal menghapus kiriman. Silakan coba lagi.",
+    editError: "Gagal menyimpan perubahan. Silakan coba lagi.",
+    contentOrMediaRequired: "Masukkan pesan atau lampirkan foto/video.",
+    topicTitleRequired: "Masukkan judul topik.",
+    removeMedia: "Hapus lampiran saat ini",
+    currentMediaAttached: "Lampiran saat ini dipertahankan kecuali diganti atau dihapus.",
   },
 };
 

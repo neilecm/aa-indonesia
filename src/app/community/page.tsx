@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getApprovedUser } from "@/lib/auth";
+import { getApprovedUser, isPrivilegedRole } from "@/lib/auth";
 import { decryptText } from "@/lib/crypto";
 import { prisma } from "@/lib/prisma";
 import { ScrapWallClient } from "@/components/ScrapWallClient";
@@ -361,6 +361,8 @@ export default async function CommunityHomePage() {
           </p>
           <ScrapWallClient
             recipientId={user.id}
+            currentUserId={user.id}
+            isPrivileged={isPrivilegedRole(user.role)}
             isOwnProfile
             scraps={scraps.map((s) => ({
               ...s,

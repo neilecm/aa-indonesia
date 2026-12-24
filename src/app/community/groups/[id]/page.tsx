@@ -90,6 +90,7 @@ export default async function CommunityDetailPage({
       <CommunityDetailClient
         communityId={community.id}
         currentUserId={user.id}
+        isPrivileged={isPrivilegedRole(user.role)}
         topics={visibleTopics.map((t) => ({
           ...t,
           createdAt: t.createdAt.toISOString(),

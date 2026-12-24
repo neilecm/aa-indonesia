@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   MediaAttachmentFields,
@@ -11,24 +11,37 @@ import { MediaRenderer } from "./MediaRenderer";
 import { MemberTagPicker } from "./MemberTagPicker";
 import { useLanguage } from "./LanguageProvider";
 
+export interface ScrapItem {
+  id: string;
+  body: string;
+  imageUrl?: string | null;
+  videoUrl?: string | null;
+  youtubeUrl: string | null;
+  createdAt: string;
+  author: { id: string; displayName: string };
+}
+
 export function ScrapWallClient({
   recipientId,
+  currentUserId,
+  isPrivileged = false,
   isOwnProfile = false,
   scraps,
 }: {
   recipientId: string;
+  currentUserId?: string;
+  isPrivileged?: boolean;
   isOwnProfile?: boolean;
-  scraps: {
-    id: string;
-    body: string;
-    imageUrl?: string | null;
-    videoUrl?: string | null;
-    youtubeUrl: string | null;
-    createdAt: string;
-    author: { id: string; displayName: string };
-  }[];
+  scraps: ScrapItem[];
 }) {
   const router = useRouter();
+  const { t } = useLanguage();
+
+  const [scrapList, setScrapList] = useState<ScrapItem[]>(scraps);
+  useEffect(() => {
+    setScrapList(scraps);
+  }, [scraps]);
+
   const [body, setBody] = useState("");
   const [caption, setCaption] = useState("");
   const [youtubeUrl, setYoutubeUrl] = useState("");
@@ -40,6 +53,19 @@ export function ScrapWallClient({
   const [taggedUserIds, setTaggedUserIds] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editBody, setEditBody] = useState("");
+  const [editFile, setEditFile] = useState<File | null>(null);
+  const [editUrl, setEditUrl] = useState("");
+  const [editUploaded, setEditUploaded] = useState<UploadedMediaResult | null>(null);
+  const [editUploading, setEditUploading] = useState(false);
+  const [editRemoveMedia, setEditRemoveMedia] = useState(false);
+  const [editSaving, setEditSaving] = useState(false);
+  const [editError, setEditError] = useState("");
+
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [rowError, setRowError] = useState<Record<string, string>>({});
 
   async function postScrap(e: React.FormEvent) {
     e.preventDefault();
@@ -66,10 +92,13 @@ export function ScrapWallClient({
           taggedUserIds: taggedUserIds.length > 0 ? taggedUserIds : undefined,
         }),
       });
-      const data = (await res.json()) as { error?: string };
+      const data = (await res.json()) as { error?: string; scrap?: ScrapItem };
       if (!res.ok) {
         setError(data.error || "Failed to post scrap.");
         return;
+      }
+      if (data.scrap) {
+        setScrapList((prev) => [data.scrap!, ...prev]);
       }
       setBody("");
       setCaption("");
@@ -85,6 +114,109 @@ export function ScrapWallClient({
     }
   }
 
+  function startEdit(s: ScrapItem) {
+    setEditingId(s.id);
+    setEditBody(s.body);
+    setEditFile(null);
+    setEditUrl("");
+    setEditUploaded(null);
+    setEditRemoveMedia(false);
+    setEditError("");
+  }
+
+  function cancelEdit() {
+    if (editSaving || editUploading) return;
+    setEditingId(null);
+    setEditBody("");
+    setEditFile(null);
+    setEditUrl("");
+    setEditUploaded(null);
+    setEditRemoveMedia(false);
+    setEditError("");
+  }
+
+  async function saveEdit(s: ScrapItem) {
+    if (editSaving || editUploading) return;
+    const trimmed = editBody.trim();
+    const hasExistingMedia =
+      !editRemoveMedia && Boolean(s.imageUrl || s.videoUrl || s.youtubeUrl);
+    const hasNewMedia = Boolean(editUploaded || editUrl.trim());
+
+    if (!trimmed && !hasExistingMedia && !hasNewMedia) {
+      setEditError(t.postActions.contentOrMediaRequired);
+      return;
+    }
+
+    setEditError("");
+    setEditSaving(true);
+    try {
+      const payload: Record<string, unknown> = { body: trimmed };
+      if (editUploaded) {
+        payload.imageUrl = editUploaded.kind === "image" ? editUploaded.url : null;
+        payload.videoUrl = editUploaded.kind === "video" ? editUploaded.url : null;
+        payload.youtubeUrl = null;
+      } else if (editUrl.trim()) {
+        payload.youtubeUrl = editUrl.trim();
+        payload.imageUrl = null;
+        payload.videoUrl = null;
+      } else if (editRemoveMedia) {
+        payload.removeMedia = true;
+      }
+
+      const res = await fetch(`/api/community/scraps/${s.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        error?: string;
+        scrap?: ScrapItem;
+      } | null;
+      if (!res.ok || !data?.scrap) {
+        setEditError(data?.error || t.postActions.editError);
+        return;
+      }
+      setScrapList((prev) => prev.map((item) => (item.id === s.id ? data.scrap! : item)));
+      setEditingId(null);
+      setEditFile(null);
+      setEditUrl("");
+      setEditUploaded(null);
+      setEditRemoveMedia(false);
+      router.refresh();
+    } catch {
+      setEditError(t.postActions.editError);
+    } finally {
+      setEditSaving(false);
+    }
+  }
+
+  async function deleteScrap(id: string) {
+    if (busyId === id) return;
+    if (!window.confirm(t.postActions.deleteConfirm)) return;
+    setRowError((prev) => ({ ...prev, [id]: "" }));
+    setBusyId(id);
+    try {
+      const res = await fetch(`/api/community/scraps/${id}`, { method: "DELETE" });
+      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (!res.ok) {
+        setRowError((prev) => ({
+          ...prev,
+          [id]: data?.error || t.postActions.deleteError,
+        }));
+        return;
+      }
+      if (editingId === id) {
+        setEditingId(null);
+      }
+      setScrapList((prev) => prev.filter((item) => item.id !== id));
+      router.refresh();
+    } catch {
+      setRowError((prev) => ({ ...prev, [id]: t.postActions.deleteError }));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function reportItem(targetId: string) {
     const reason = window.prompt("Why are you reporting this scrap?");
     if (!reason?.trim()) return;
@@ -96,7 +228,6 @@ export function ScrapWallClient({
     alert("Report submitted to moderators. Thank you.");
   }
 
-  const { t } = useLanguage();
   return (
     <div className="space-y-4">
       <form onSubmit={postScrap} className="space-y-2.5 rounded-2xl bg-[#f0f4f9] p-4">
@@ -161,8 +292,8 @@ export function ScrapWallClient({
         </div>
       </form>
 
-      <div className="space-y-3">
-        {scraps.length === 0 ? (
+      <div className="space-y-3" data-testid="scrap-wall-list">
+        {scrapList.length === 0 ? (
           <p className="text-xs text-[#444746]">
             No scraps on this wall yet.{" "}
             <Link href="/community/members" className="font-semibold text-[#0b57d0] hover:underline">
@@ -175,30 +306,153 @@ export function ScrapWallClient({
             .
           </p>
         ) : (
-          scraps.map((s) => (
-            <div key={s.id} className="rounded-2xl border border-slate-200/80 bg-white p-4">
-              <div className="flex items-center justify-between text-xs text-slate-500">
-                <strong className="text-[#3b6ea5]">{s.author.displayName}</strong>
-                <div className="flex items-center gap-2">
-                  <span>{new Date(s.createdAt).toLocaleDateString("en-GB", { timeZone: "Asia/Jakarta" })}</span>
-                  <button
-                    type="button"
-                    onClick={() => reportItem(s.id)}
-                    className="text-[11px] text-slate-400 hover:text-red-600"
-                  >
-                    {t.home.report}
-                  </button>
+          scrapList.map((s) => {
+            const isAuthor = Boolean(currentUserId && s.author.id === currentUserId);
+            const isRecipient = Boolean(currentUserId && recipientId === currentUserId);
+            const canEdit = isAuthor || isPrivileged;
+            const canDelete = isAuthor || isRecipient || isPrivileged;
+            const isEditing = editingId === s.id;
+            const hasExistingMedia = Boolean(s.imageUrl || s.videoUrl || s.youtubeUrl);
+
+            return (
+              <div
+                key={s.id}
+                data-testid={`scrap-card-${s.id}`}
+                className="rounded-2xl border border-slate-200/80 bg-white p-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                  <strong className="text-[#3b6ea5]">{s.author.displayName}</strong>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span>
+                      {new Date(s.createdAt).toLocaleDateString("en-GB", { timeZone: "Asia/Jakarta" })}
+                    </span>
+                    {canEdit && !isEditing && (
+                      <button
+                        type="button"
+                        disabled={busyId === s.id}
+                        onClick={() => startEdit(s)}
+                        data-testid={`edit-scrap-${s.id}`}
+                        className="w-fit text-[11px] font-medium text-[#0b57d0] hover:underline disabled:opacity-50"
+                      >
+                        {t.postActions.edit}
+                      </button>
+                    )}
+                    {canDelete && (
+                      <button
+                        type="button"
+                        disabled={busyId === s.id}
+                        onClick={() => deleteScrap(s.id)}
+                        data-testid={`delete-scrap-${s.id}`}
+                        className="w-fit text-[11px] font-medium text-red-600 hover:underline disabled:opacity-50"
+                      >
+                        {t.postActions.delete}
+                      </button>
+                    )}
+                    {!isAuthor && (
+                      <button
+                        type="button"
+                        onClick={() => reportItem(s.id)}
+                        className="w-fit text-[11px] text-slate-400 hover:text-red-600"
+                      >
+                        {t.home.report}
+                      </button>
+                    )}
+                  </div>
                 </div>
+
+                {isEditing ? (
+                  <div className="mt-3 space-y-2.5 rounded-xl border border-slate-200 bg-[#f8f9fa] p-3">
+                    <textarea
+                      rows={3}
+                      value={editBody}
+                      onChange={(e) => setEditBody(e.target.value)}
+                      data-testid={`edit-scrap-textarea-${s.id}`}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-[#1f1f1f]"
+                    />
+
+                    {hasExistingMedia && !editRemoveMedia && !editUploaded && !editUrl.trim() && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#444746]">
+                        <span>{t.postActions.currentMediaAttached}</span>
+                        <button
+                          type="button"
+                          onClick={() => setEditRemoveMedia(true)}
+                          className="w-fit text-xs font-medium text-red-600 hover:underline"
+                        >
+                          {t.postActions.removeMedia}
+                        </button>
+                      </div>
+                    )}
+
+                    <MediaAttachmentFields
+                      file={editFile}
+                      onFileChange={(f) => {
+                        setEditFile(f);
+                        if (f) setEditRemoveMedia(false);
+                      }}
+                      url={editUrl}
+                      onUrlChange={(u) => {
+                        setEditUrl(u);
+                        if (u.trim()) setEditRemoveMedia(false);
+                      }}
+                      uploadedMedia={editUploaded}
+                      onUploadedChange={setEditUploaded}
+                      onUploadingChange={setEditUploading}
+                      compact
+                      stacked
+                    />
+
+                    {editError && (
+                      <p role="alert" className="text-xs font-medium text-red-700">
+                        {editError}
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={editSaving || editUploading}
+                        onClick={() => saveEdit(s)}
+                        data-testid={`save-scrap-${s.id}`}
+                        className="inline-flex w-fit items-center rounded-xl bg-[#0b57d0] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#0842a0] disabled:opacity-50"
+                      >
+                        {editUploading
+                          ? t.media.uploadingMedia
+                          : editSaving
+                            ? t.postActions.saving
+                            : t.postActions.saveChanges}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={editSaving || editUploading}
+                        onClick={cancelEdit}
+                        className="inline-flex w-fit items-center rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-[#444746] hover:bg-slate-100 disabled:opacity-50"
+                      >
+                        {t.postActions.cancel}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    {s.body && (
+                      <p className="mt-1.5 whitespace-pre-wrap text-sm text-[#1f1f1f]">{s.body}</p>
+                    )}
+                    <MediaRenderer
+                      imageUrl={s.imageUrl}
+                      videoUrl={s.videoUrl}
+                      youtubeUrl={s.youtubeUrl}
+                      alt="Scrap attachment"
+                    />
+                  </>
+                )}
+
+                {rowError[s.id] && (
+                  <p role="alert" className="mt-2 text-xs font-medium text-red-700">
+                    {rowError[s.id]}
+                  </p>
+                )}
               </div>
-              <p className="mt-1.5 whitespace-pre-wrap text-sm text-[#1f1f1f]">{s.body}</p>
-              <MediaRenderer
-                imageUrl={s.imageUrl}
-                videoUrl={s.videoUrl}
-                youtubeUrl={s.youtubeUrl}
-                alt="Scrap attachment"
-              />
-            </div>
-          ))
+            );
+          })
         )}
       </div>
     </div>

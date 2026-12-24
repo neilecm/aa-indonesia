@@ -67,6 +67,11 @@ export function BookDetailClient({
   const [postError, setPostError] = useState("");
   const [posting, setPosting] = useState(false);
 
+  const [postList, setPostList] = useState<BookDetailPost[]>(posts);
+  useEffect(() => {
+    setPostList(posts);
+  }, [posts]);
+
   const [pollList, setPollList] = useState<BookDetailPoll[]>(polls);
   useEffect(() => {
     setPollList(polls);
@@ -79,6 +84,16 @@ export function BookDetailClient({
 
   const [deletingBook, setDeletingBook] = useState(false);
   const [deletingPostId, setDeletingPostId] = useState<string | null>(null);
+  const [postActionError, setPostActionError] = useState<Record<string, string>>({});
+  const [editingPostId, setEditingPostId] = useState<string | null>(null);
+  const [editPostContent, setEditPostContent] = useState("");
+  const [editPostFile, setEditPostFile] = useState<File | null>(null);
+  const [editPostUrl, setEditPostUrl] = useState("");
+  const [editPostUploaded, setEditPostUploaded] = useState<UploadedMediaResult | null>(null);
+  const [editPostUploading, setEditPostUploading] = useState(false);
+  const [editPostRemoveMedia, setEditPostRemoveMedia] = useState(false);
+  const [editPostSaving, setEditPostSaving] = useState(false);
+  const [editPostError, setEditPostError] = useState("");
   const [deletingPollId, setDeletingPollId] = useState<string | null>(null);
   const [pollDeleteError, setPollDeleteError] = useState<Record<string, string>>({});
   const [votingPollId, setVotingPollId] = useState<string | null>(null);
@@ -138,15 +153,99 @@ export function BookDetailClient({
     }
   }
 
+  function startEditPost(post: BookDetailPost) {
+    setEditingPostId(post.id);
+    setEditPostContent(post.content);
+    setEditPostFile(null);
+    setEditPostUrl("");
+    setEditPostUploaded(null);
+    setEditPostRemoveMedia(false);
+    setEditPostError("");
+  }
+
+  function cancelEditPost() {
+    if (editPostSaving || editPostUploading) return;
+    setEditingPostId(null);
+    setEditPostContent("");
+    setEditPostFile(null);
+    setEditPostUrl("");
+    setEditPostUploaded(null);
+    setEditPostRemoveMedia(false);
+    setEditPostError("");
+  }
+
+  async function saveEditPost(post: BookDetailPost) {
+    if (editPostSaving || editPostUploading) return;
+    const trimmed = editPostContent.trim();
+    const hasExistingMedia =
+      !editPostRemoveMedia && Boolean(post.imageUrl || post.videoUrl || post.youtubeUrl);
+    const hasNewMedia = Boolean(editPostUploaded || editPostUrl.trim());
+    if (!trimmed && !hasExistingMedia && !hasNewMedia) {
+      setEditPostError(t.postActions.contentOrMediaRequired);
+      return;
+    }
+
+    setEditPostError("");
+    setEditPostSaving(true);
+    try {
+      const payload: Record<string, unknown> = { content: trimmed };
+      if (editPostUploaded) {
+        payload.imageUrl = editPostUploaded.kind === "image" ? editPostUploaded.url : null;
+        payload.videoUrl = editPostUploaded.kind === "video" ? editPostUploaded.url : null;
+        payload.youtubeUrl = null;
+      } else if (editPostUrl.trim()) {
+        payload.youtubeUrl = editPostUrl.trim();
+        payload.imageUrl = null;
+        payload.videoUrl = null;
+      } else if (editPostRemoveMedia) {
+        payload.removeMedia = true;
+      }
+
+      const res = await fetch(`/api/community/books/${book.id}/posts/${post.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        error?: string;
+        post?: BookDetailPost;
+      } | null;
+      if (!res.ok || !data?.post) {
+        setEditPostError(data?.error || t.postActions.editError);
+        return;
+      }
+      setPostList((prev) => prev.map((p) => (p.id === post.id ? data.post! : p)));
+      setEditingPostId(null);
+      router.refresh();
+    } catch {
+      setEditPostError(t.postActions.editError);
+    } finally {
+      setEditPostSaving(false);
+    }
+  }
+
   async function handleDeletePost(postId: string) {
+    if (deletingPostId === postId) return;
+    if (!window.confirm(t.postActions.deleteConfirm)) return;
+    setPostActionError((prev) => ({ ...prev, [postId]: "" }));
     setDeletingPostId(postId);
     try {
       const res = await fetch(`/api/community/books/${book.id}/posts/${postId}`, {
         method: "DELETE",
       });
-      if (res.ok) {
-        router.refresh();
+      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (!res.ok) {
+        setPostActionError((prev) => ({
+          ...prev,
+          [postId]: data?.error || t.postActions.deleteError,
+        }));
+        return;
       }
+      if (editingPostId === postId) setEditingPostId(null);
+      setPostList((prev) => prev.filter((p) => p.id !== postId));
+      router.refresh();
+    } catch {
+      setPostActionError((prev) => ({ ...prev, [postId]: t.postActions.deleteError }));
     } finally {
       setDeletingPostId(null);
     }
@@ -322,21 +421,25 @@ export function BookDetailClient({
             </button>
           </form>
 
-          {posts.length === 0 ? (
+          {postList.length === 0 ? (
             <div className="rounded-3xl border border-slate-200/80 bg-white p-6 text-xs text-[#444746]">
               {t.books.noPosts}
             </div>
           ) : (
             <div className="space-y-3">
-              {posts.map((post) => {
-                const canDeletePost =
+              {postList.map((post) => {
+                const canModifyPost =
                   post.author.id === currentUserId || isPrivileged;
+                const isEditing = editingPostId === post.id;
+                const hasExistingMedia = Boolean(
+                  post.imageUrl || post.videoUrl || post.youtubeUrl
+                );
                 return (
                   <article
                     key={post.id}
                     className="rounded-3xl border border-slate-200/80 bg-white p-5"
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="text-xs text-[#444746]">
                         <Link
                           href={`/community/members/${post.author.id}`}
@@ -349,27 +452,120 @@ export function BookDetailClient({
                           {new Date(post.createdAt).toLocaleDateString()}
                         </span>
                       </div>
-                      {canDeletePost && (
-                        <button
-                          type="button"
-                          onClick={() => handleDeletePost(post.id)}
-                          disabled={deletingPostId === post.id}
-                          className="w-fit text-xs font-medium text-red-600 hover:underline disabled:opacity-50"
-                        >
-                          {t.books.deleteBook}
-                        </button>
+                      {canModifyPost && (
+                        <div className="flex items-center gap-2.5">
+                          {!isEditing && (
+                            <button
+                              type="button"
+                              onClick={() => startEditPost(post)}
+                              disabled={deletingPostId === post.id}
+                              className="w-fit text-xs font-medium text-[#0b57d0] hover:underline disabled:opacity-50"
+                            >
+                              {t.postActions.edit}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleDeletePost(post.id)}
+                            disabled={deletingPostId === post.id}
+                            className="w-fit text-xs font-medium text-red-600 hover:underline disabled:opacity-50"
+                          >
+                            {t.postActions.delete}
+                          </button>
+                        </div>
                       )}
                     </div>
-                    <p className="mt-2 whitespace-pre-wrap text-sm text-[#1f1f1f]">
-                      {post.content}
-                    </p>
-                    <MediaRenderer
-                      imageUrl={post.imageUrl}
-                      videoUrl={post.videoUrl}
-                      youtubeUrl={post.youtubeUrl}
-                      alt={post.author.displayName}
-                      compact
-                    />
+
+                    {isEditing ? (
+                      <div className="mt-3 space-y-2.5 rounded-2xl border border-slate-200 bg-[#f8f9fa] p-3">
+                        <textarea
+                          rows={3}
+                          value={editPostContent}
+                          onChange={(e) => setEditPostContent(e.target.value)}
+                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-[#1f1f1f]"
+                        />
+                        {hasExistingMedia &&
+                          !editPostRemoveMedia &&
+                          !editPostUploaded &&
+                          !editPostUrl.trim() && (
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#444746]">
+                              <span>{t.postActions.currentMediaAttached}</span>
+                              <button
+                                type="button"
+                                onClick={() => setEditPostRemoveMedia(true)}
+                                className="w-fit text-xs font-medium text-red-600 hover:underline"
+                              >
+                                {t.postActions.removeMedia}
+                              </button>
+                            </div>
+                          )}
+                        <MediaAttachmentFields
+                          file={editPostFile}
+                          onFileChange={(f) => {
+                            setEditPostFile(f);
+                            if (f) setEditPostRemoveMedia(false);
+                          }}
+                          url={editPostUrl}
+                          onUrlChange={(u) => {
+                            setEditPostUrl(u);
+                            if (u.trim()) setEditPostRemoveMedia(false);
+                          }}
+                          uploadedMedia={editPostUploaded}
+                          onUploadedChange={setEditPostUploaded}
+                          onUploadingChange={setEditPostUploading}
+                          compact
+                          stacked
+                        />
+                        {editPostError && (
+                          <p role="alert" className="text-xs font-medium text-red-700">
+                            {editPostError}
+                          </p>
+                        )}
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={editPostSaving || editPostUploading}
+                            onClick={() => saveEditPost(post)}
+                            className="inline-flex w-fit items-center rounded-xl bg-[#0b57d0] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#0842a0] disabled:opacity-50"
+                          >
+                            {editPostUploading
+                              ? t.media.uploadingMedia
+                              : editPostSaving
+                                ? t.postActions.saving
+                                : t.postActions.saveChanges}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={editPostSaving || editPostUploading}
+                            onClick={cancelEditPost}
+                            className="inline-flex w-fit items-center rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-[#444746] hover:bg-slate-100 disabled:opacity-50"
+                          >
+                            {t.postActions.cancel}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        {post.content && (
+                          <p className="mt-2 whitespace-pre-wrap text-sm text-[#1f1f1f]">
+                            {post.content}
+                          </p>
+                        )}
+                        <MediaRenderer
+                          imageUrl={post.imageUrl}
+                          videoUrl={post.videoUrl}
+                          youtubeUrl={post.youtubeUrl}
+                          alt={post.author.displayName}
+                          compact
+                        />
+                      </>
+                    )}
+
+                    {postActionError[post.id] && (
+                      <p role="alert" className="mt-2 text-xs font-medium text-red-700">
+                        {postActionError[post.id]}
+                      </p>
+                    )}
                   </article>
                 );
               })}

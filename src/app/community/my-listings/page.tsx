@@ -99,7 +99,8 @@ const CONTACT_REGIONS: Region[] = [
 const input = "w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm";
 const labelCls = "mb-1 block text-xs font-semibold text-[#1f1f1f]";
 const btn = "rounded-xl bg-[#0b57d0] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#0842a0] disabled:opacity-50";
-const pill = "rounded-full bg-[#f0f4f9] px-3 py-1 text-xs font-medium text-[#1f1f1f] hover:bg-slate-200";
+const pill =
+  "rounded-full bg-[#f0f4f9] px-3 py-1 text-xs font-medium text-[#1f1f1f] hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50";
 
 const EMPTY_MEETING = {
   title: "",
@@ -145,6 +146,8 @@ export default function MyListingsPage() {
   const [regionFeedback, setRegionFeedback] = useState<FormFeedback | null>(null);
   const [meetingFeedback, setMeetingFeedback] = useState<FormFeedback | null>(null);
   const [contactFeedback, setContactFeedback] = useState<FormFeedback | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [rowFeedback, setRowFeedback] = useState<Record<string, FormFeedback>>({});
 
   const [newRegion, setNewRegion] = useState("");
   const [m, setM] = useState(EMPTY_MEETING);
@@ -161,9 +164,9 @@ export default function MyListingsPage() {
 
   const load = useCallback(async () => {
     const [r, mm, cc] = await Promise.all([
-      fetch("/api/regions").then((x) => x.json()),
-      fetch("/api/meetings?mine=1").then((x) => x.json()),
-      fetch("/api/contacts?mine=1").then((x) => x.json()),
+      fetch("/api/regions", { cache: "no-store" }).then((x) => x.json()),
+      fetch("/api/meetings?mine=1", { cache: "no-store" }).then((x) => x.json()),
+      fetch("/api/contacts?mine=1", { cache: "no-store" }).then((x) => x.json()),
     ]);
     const extra = ((r.regions ?? []) as Region[]).filter((x) => !BUILTIN.some((b) => b.slug === x.slug));
     setRegions([...BUILTIN, ...extra]);
@@ -319,34 +322,159 @@ export default function MyListingsPage() {
   }
 
   async function confirmActive(type: "meetings" | "contacts", id: string) {
-    await fetch(`/api/${type}/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ confirm: true }),
+    if (busyId === id) return;
+    setBusyId(id);
+    setRowFeedback((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
     });
-    setMsg(lang === "id" ? "Status aktif diperbarui." : "Confirmed still active.");
-    await load();
+    try {
+      const res = await fetch(`/api/${type}/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: true }),
+      });
+      const d = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        const errText = d.error ?? "Could not confirm active status.";
+        setRowFeedback((prev) => ({ ...prev, [id]: { text: errText, isError: true } }));
+        setMsg(errText);
+        return;
+      }
+      const okText = lang === "id" ? "Status aktif diperbarui." : "Confirmed still active.";
+      const nowIso = new Date().toISOString();
+      if (type === "meetings") {
+        setMeetings((prev) =>
+          prev.map((item) => (item.id === id ? { ...item, lastConfirmedAt: nowIso } : item))
+        );
+      } else {
+        setContacts((prev) =>
+          prev.map((item) => (item.id === id ? { ...item, lastConfirmedAt: nowIso } : item))
+        );
+      }
+      setRowFeedback((prev) => ({ ...prev, [id]: { text: okText, isError: false } }));
+      setMsg(okText);
+      await load();
+    } catch {
+      const errText = "Network error. Please try again.";
+      setRowFeedback((prev) => ({ ...prev, [id]: { text: errText, isError: true } }));
+      setMsg(errText);
+    } finally {
+      setBusyId(null);
+    }
   }
 
   async function removeMeeting(id: string) {
-    await fetch(`/api/meetings/${id}`, { method: "DELETE" });
-    setMsg("Meeting removed.");
-    await load();
+    if (busyId === id) return;
+    setBusyId(id);
+    setRowFeedback((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+    try {
+      const res = await fetch(`/api/meetings/${id}`, { method: "DELETE" });
+      const d = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        const errText = d.error ?? "Could not remove meeting.";
+        setRowFeedback((prev) => ({ ...prev, [id]: { text: errText, isError: true } }));
+        setMsg(errText);
+        return;
+      }
+      const okText = lang === "id" ? "Pertemuan dihapus." : "Meeting removed.";
+      setMeetings((prev) => prev.filter((item) => item.id !== id));
+      if (editingMeetingId === id) {
+        setEditingMeetingId(null);
+        setM(EMPTY_MEETING);
+        setPhotoFile(null);
+        setUploadedMedia(null);
+      }
+      setMeetingFeedback({ text: okText, isError: false });
+      setMsg(okText);
+      await load();
+    } catch {
+      const errText = "Network error. Please try again.";
+      setRowFeedback((prev) => ({ ...prev, [id]: { text: errText, isError: true } }));
+      setMsg(errText);
+    } finally {
+      setBusyId(null);
+    }
   }
 
   async function togglePause(x: MyMeeting) {
-    await fetch(`/api/meetings/${x.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ isPaused: !x.isPaused }),
+    if (busyId === x.id) return;
+    setBusyId(x.id);
+    setRowFeedback((prev) => {
+      const next = { ...prev };
+      delete next[x.id];
+      return next;
     });
-    await load();
+    const nextPaused = !x.isPaused;
+    try {
+      const res = await fetch(`/api/meetings/${x.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isPaused: nextPaused }),
+      });
+      const d = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        const errText = d.error ?? "Could not update meeting status.";
+        setRowFeedback((prev) => ({ ...prev, [x.id]: { text: errText, isError: true } }));
+        setMsg(errText);
+        return;
+      }
+      const okText = nextPaused
+        ? lang === "id" ? "Pertemuan dijeda." : "Meeting paused."
+        : lang === "id" ? "Pertemuan diaktifkan kembali." : "Meeting resumed.";
+      setMeetings((prev) =>
+        prev.map((item) => (item.id === x.id ? { ...item, isPaused: nextPaused } : item))
+      );
+      setRowFeedback((prev) => ({ ...prev, [x.id]: { text: okText, isError: false } }));
+      setMsg(okText);
+      await load();
+    } catch {
+      const errText = "Network error. Please try again.";
+      setRowFeedback((prev) => ({ ...prev, [x.id]: { text: errText, isError: true } }));
+      setMsg(errText);
+    } finally {
+      setBusyId(null);
+    }
   }
 
   async function removeContact(id: string) {
-    await fetch(`/api/contacts/${id}`, { method: "DELETE" });
-    setMsg("Contact removed.");
-    await load();
+    if (busyId === id) return;
+    setBusyId(id);
+    setRowFeedback((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+    try {
+      const res = await fetch(`/api/contacts/${id}`, { method: "DELETE" });
+      const d = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        const errText = d.error ?? "Could not remove contact.";
+        setRowFeedback((prev) => ({ ...prev, [id]: { text: errText, isError: true } }));
+        setMsg(errText);
+        return;
+      }
+      const okText = lang === "id" ? "Kontak dihapus." : "Contact removed.";
+      setContacts((prev) => prev.filter((item) => item.id !== id));
+      if (editingContactId === id) {
+        setEditingContactId(null);
+        setC(EMPTY_CONTACT);
+      }
+      setContactFeedback({ text: okText, isError: false });
+      setMsg(okText);
+      await load();
+    } catch {
+      const errText = "Network error. Please try again.";
+      setRowFeedback((prev) => ({ ...prev, [id]: { text: errText, isError: true } }));
+      setMsg(errText);
+    } finally {
+      setBusyId(null);
+    }
   }
 
   return (
@@ -553,48 +681,63 @@ export default function MyListingsPage() {
             </li>
           )}
           {meetings.map((x) => (
-            <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-              <div>
-                <div className="flex flex-wrap items-center gap-2 font-medium">
-                  <span>{x.title}{x.isPaused ? " (paused)" : ""}</span>
-                  {x.isVerified && (
-                    <span className="rounded-full bg-[#e8f0fe] px-2 py-0.5 text-[11px] font-medium text-[#0b57d0]">
-                      Verified
-                    </span>
-                  )}
-                  {x.isHiddenByReport && (
-                    <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-medium text-red-700">
-                      Hidden for review
-                    </span>
-                  )}
-                  {getExpiryBadge(x.lastConfirmedAt) && (
-                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
-                      {getExpiryBadge(x.lastConfirmedAt)}
-                    </span>
-                  )}
+            <li key={x.id} className="space-y-2 py-3 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2 font-medium">
+                    <span>{x.title}{x.isPaused ? " (paused)" : ""}</span>
+                    {x.isVerified && (
+                      <span className="rounded-full bg-[#e8f0fe] px-2 py-0.5 text-[11px] font-medium text-[#0b57d0]">
+                        Verified
+                      </span>
+                    )}
+                    {x.isHiddenByReport && (
+                      <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-medium text-red-700">
+                        Hidden for review
+                      </span>
+                    )}
+                    {getExpiryBadge(x.lastConfirmedAt) && (
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                        {getExpiryBadge(x.lastConfirmedAt)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-xs text-[#444746]">
+                    {DAYS[x.dayOfWeek]} {x.time24} - {formatCityLabel(x.city, regions)} • Confirmed{" "}
+                    {new Date(x.lastConfirmedAt).toLocaleDateString("en-GB", { timeZone: "Asia/Jakarta" })}
+                  </div>
                 </div>
-                <div className="text-xs text-[#444746]">
-                  {DAYS[x.dayOfWeek]} {x.time24} - {formatCityLabel(x.city, regions)} • Confirmed{" "}
-                  {new Date(x.lastConfirmedAt).toLocaleDateString("en-GB", { timeZone: "Asia/Jakarta" })}
+                <div className="flex flex-wrap gap-1.5">
+                  {x.format !== "IN_PERSON" && Boolean(x.zoomUrl || x.zoomMeetingId) && (
+                    <JoinZoomButton meetingTitle={x.title} format={x.format} zoomUrl={x.zoomUrl} zoomMeetingId={x.zoomMeetingId} />
+                  )}
+                  <button type="button" disabled={busyId === x.id} onClick={() => startEditMeeting(x)} className={pill} data-testid="edit-meeting">
+                    {lang === "id" ? "Ubah" : "Edit"}
+                  </button>
+                  <button type="button" disabled={busyId === x.id} onClick={() => confirmActive("meetings", x.id)} className={pill} data-testid="confirm-meeting">
+                    {lang === "id" ? "Masih aktif" : "Still active"}
+                  </button>
+                  <button type="button" disabled={busyId === x.id} onClick={() => togglePause(x)} className={pill} data-testid="toggle-pause-meeting">
+                    {x.isPaused ? (lang === "id" ? "Aktifkan" : "Resume") : (lang === "id" ? "Jeda" : "Pause")}
+                  </button>
+                  <button type="button" disabled={busyId === x.id} onClick={() => removeMeeting(x.id)} className={pill} data-testid="remove-meeting">
+                    {lang === "id" ? "Hapus" : "Remove"}
+                  </button>
                 </div>
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                {x.format !== "IN_PERSON" && Boolean(x.zoomUrl || x.zoomMeetingId) && (
-                  <JoinZoomButton meetingTitle={x.title} format={x.format} zoomUrl={x.zoomUrl} zoomMeetingId={x.zoomMeetingId} />
-                )}
-                <button type="button" onClick={() => startEditMeeting(x)} className={pill} data-testid="edit-meeting">
-                  {lang === "id" ? "Ubah" : "Edit"}
-                </button>
-                <button type="button" onClick={() => confirmActive("meetings", x.id)} className={pill} data-testid="confirm-meeting">
-                  {lang === "id" ? "Masih aktif" : "Still active"}
-                </button>
-                <button type="button" onClick={() => togglePause(x)} className={pill}>
-                  {x.isPaused ? (lang === "id" ? "Aktifkan" : "Resume") : (lang === "id" ? "Jeda" : "Pause")}
-                </button>
-                <button type="button" onClick={() => removeMeeting(x.id)} className={pill} data-testid="remove-meeting">
-                  {lang === "id" ? "Hapus" : "Remove"}
-                </button>
-              </div>
+              {rowFeedback[x.id] && (
+                <p
+                  role={rowFeedback[x.id].isError ? "alert" : "status"}
+                  data-testid={`meeting-row-msg-${x.id}`}
+                  className={`rounded-xl px-3 py-1.5 text-xs font-medium ${
+                    rowFeedback[x.id].isError
+                      ? "border border-red-200 bg-red-50 text-red-700"
+                      : "border border-emerald-200 bg-emerald-50 text-emerald-800"
+                  }`}
+                >
+                  {rowFeedback[x.id].text}
+                </p>
+              )}
             </li>
           ))}
         </ul>
@@ -737,39 +880,54 @@ export default function MyListingsPage() {
             </li>
           )}
           {contacts.map((x) => (
-            <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-              <div>
-                <div className="flex flex-wrap items-center gap-1.5 font-medium">
-                  <CountryFlag code={x.countryCode} />
-                  <span>{x.firstName} - {x.region}</span>
-                  <LanguagePills languages={x.languages} />
-                  {x.isHiddenByReport && (
-                    <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-medium text-red-700">
-                      Hidden for review
-                    </span>
-                  )}
-                  {getExpiryBadge(x.lastConfirmedAt) && (
-                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
-                      {getExpiryBadge(x.lastConfirmedAt)}
-                    </span>
-                  )}
+            <li key={x.id} className="space-y-2 py-3 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="flex flex-wrap items-center gap-1.5 font-medium">
+                    <CountryFlag code={x.countryCode} />
+                    <span>{x.firstName} - {x.region}</span>
+                    <LanguagePills languages={x.languages} />
+                    {x.isHiddenByReport && (
+                      <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-medium text-red-700">
+                        Hidden for review
+                      </span>
+                    )}
+                    {getExpiryBadge(x.lastConfirmedAt) && (
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                        {getExpiryBadge(x.lastConfirmedAt)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-xs text-[#444746]">
+                    Phone: {x.showPhonePublic ? "Public" : "Members only"} • Email:{" "}
+                    {x.showEmailPublic ? "Public" : "Members only"}
+                  </div>
                 </div>
-                <div className="text-xs text-[#444746]">
-                  Phone: {x.showPhonePublic ? "Public" : "Members only"} • Email:{" "}
-                  {x.showEmailPublic ? "Public" : "Members only"}
+                <div className="flex flex-wrap gap-1.5">
+                  <button type="button" disabled={busyId === x.id} onClick={() => startEditContact(x)} className={pill} data-testid="edit-contact">
+                    {lang === "id" ? "Ubah" : "Edit"}
+                  </button>
+                  <button type="button" disabled={busyId === x.id} onClick={() => confirmActive("contacts", x.id)} className={pill} data-testid="confirm-contact">
+                    {lang === "id" ? "Masih aktif" : "Still active"}
+                  </button>
+                  <button type="button" disabled={busyId === x.id} onClick={() => removeContact(x.id)} className={pill} data-testid="remove-contact">
+                    {lang === "id" ? "Hapus" : "Remove"}
+                  </button>
                 </div>
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                <button type="button" onClick={() => startEditContact(x)} className={pill} data-testid="edit-contact">
-                  {lang === "id" ? "Ubah" : "Edit"}
-                </button>
-                <button type="button" onClick={() => confirmActive("contacts", x.id)} className={pill} data-testid="confirm-contact">
-                  {lang === "id" ? "Masih aktif" : "Still active"}
-                </button>
-                <button type="button" onClick={() => removeContact(x.id)} className={pill} data-testid="remove-contact">
-                  {lang === "id" ? "Hapus" : "Remove"}
-                </button>
-              </div>
+              {rowFeedback[x.id] && (
+                <p
+                  role={rowFeedback[x.id].isError ? "alert" : "status"}
+                  data-testid={`contact-row-msg-${x.id}`}
+                  className={`rounded-xl px-3 py-1.5 text-xs font-medium ${
+                    rowFeedback[x.id].isError
+                      ? "border border-red-200 bg-red-50 text-red-700"
+                      : "border border-emerald-200 bg-emerald-50 text-emerald-800"
+                  }`}
+                >
+                  {rowFeedback[x.id].text}
+                </p>
+              )}
             </li>
           ))}
         </ul>

@@ -140,15 +140,19 @@ export async function DELETE(
   if (existing.ownerId !== actor.id && actor.role !== "ADMIN" && actor.role !== "SECRETARY") {
     return NextResponse.json({ error: "Only the owner, secretary, or admin can delete." }, { status: 403 });
   }
-  const updated = await prisma.meeting.update({ where: { id }, data: { isActive: false } });
-  await prisma.meetingAuditLog.create({
-    data: {
-      meetingId: id,
-      action: "UPDATE",
-      beforeJson: JSON.stringify(existing),
-      afterJson: JSON.stringify(updated),
-      changedById: actor.id,
-    },
-  });
-  return NextResponse.json({ ok: true });
+  try {
+    const updated = await prisma.meeting.update({ where: { id }, data: { isActive: false } });
+    await prisma.meetingAuditLog.create({
+      data: {
+        meetingId: id,
+        action: "UPDATE",
+        beforeJson: JSON.stringify(existing),
+        afterJson: JSON.stringify(updated),
+        changedById: actor.id,
+      },
+    });
+    return NextResponse.json({ ok: true });
+  } catch {
+    return NextResponse.json({ error: "Failed to delete meeting." }, { status: 500 });
+  }
 }

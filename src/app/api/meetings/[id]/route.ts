@@ -4,6 +4,31 @@ import { getApprovedUser } from "@/lib/auth";
 import { buildWhatsAppShareUrl, formatMeetingWhatsAppText } from "@/lib/whatsapp";
 import { resolveMediaAttachments } from "@/lib/media";
 import { normalizeZoomJoinUrl } from "@/lib/zoom";
+import { LOCALE_COOKIE, type AppLocale } from "@/lib/community-i18n";
+import {
+  validateCoordinates,
+  validateMeetingInput,
+  type AccessTypeValue,
+  type MeetingFormatValue,
+} from "@/lib/listing-validation";
+
+const CONTENT_KEYS = [
+  "title",
+  "city",
+  "dayOfWeek",
+  "time24",
+  "format",
+  "accessType",
+  "venueName",
+  "address",
+  "lat",
+  "lng",
+  "zoomUrl",
+  "zoomMeetingId",
+  "imageUrl",
+  "videoUrl",
+  "youtubeUrl",
+];
 
 export async function PATCH(
   req: NextRequest,
@@ -25,10 +50,64 @@ export async function PATCH(
     return NextResponse.json({ error: "Only the owner can edit this meeting." }, { status: 403 });
   }
 
+  const locale: AppLocale = req.cookies.get(LOCALE_COOKIE)?.value === "id" ? "id" : "en";
+
+  let body: Record<string, unknown>;
   try {
-    const body = (await req.json()) as Record<string, unknown>;
+    body = (await req.json()) as Record<string, unknown>;
+  } catch {
+    return NextResponse.json(
+      { error: "Invalid request data. Please check your inputs and try again." },
+      { status: 400 }
+    );
+  }
+
+  try {
+    const hasContentChange = CONTENT_KEYS.some((k) => body[k] !== undefined);
     const hasMediaField =
       body.imageUrl !== undefined || body.videoUrl !== undefined || body.youtubeUrl !== undefined;
+
+    if (hasContentChange) {
+      const nextImage =
+        body.imageUrl !== undefined
+          ? (body.imageUrl as string | null)
+          : existing.imageUrl;
+      const nextVideo =
+        body.videoUrl !== undefined
+          ? (body.videoUrl as string | null)
+          : existing.videoUrl;
+      const nextYoutube =
+        body.youtubeUrl !== undefined
+          ? (body.youtubeUrl as string | null)
+          : existing.youtubeUrl;
+      const hasUploaded =
+        Boolean(typeof nextImage === "string" && nextImage.startsWith("/api/media/")) ||
+        Boolean(typeof nextVideo === "string" && nextVideo.startsWith("/api/media/"));
+
+      const issue = validateMeetingInput(
+        {
+          title: body.title !== undefined ? body.title : existing.title,
+          city: body.city !== undefined ? body.city : existing.city,
+          dayOfWeek: body.dayOfWeek !== undefined ? body.dayOfWeek : existing.dayOfWeek,
+          time24: body.time24 !== undefined ? body.time24 : existing.time24,
+          format: body.format !== undefined ? body.format : existing.format,
+          accessType: body.accessType !== undefined ? body.accessType : existing.accessType,
+          venueName: body.venueName !== undefined ? body.venueName : existing.venueName,
+          address: body.address !== undefined ? body.address : existing.address,
+          lat: body.lat !== undefined ? body.lat : existing.lat,
+          lng: body.lng !== undefined ? body.lng : existing.lng,
+          zoomUrl: body.zoomUrl !== undefined ? body.zoomUrl : existing.zoomUrl,
+          zoomMeetingId:
+            body.zoomMeetingId !== undefined ? body.zoomMeetingId : existing.zoomMeetingId,
+          mediaUrl: hasUploaded ? undefined : nextYoutube ?? nextImage ?? nextVideo ?? undefined,
+        },
+        locale
+      );
+      if (issue) {
+        return NextResponse.json({ error: issue.error, field: issue.field }, { status: 400 });
+      }
+    }
+
     const resolvedMedia = hasMediaField
       ? resolveMediaAttachments({
           imageUrl: (body.imageUrl as string | null | undefined) ?? undefined,
@@ -37,7 +116,21 @@ export async function PATCH(
         })
       : null;
     if (resolvedMedia?.error) {
-      return NextResponse.json({ error: resolvedMedia.error }, { status: 400 });
+      return NextResponse.json({ error: resolvedMedia.error, field: "mediaUrl" }, { status: 400 });
+    }
+
+    const coords =
+      body.lat !== undefined || body.lng !== undefined
+        ? validateCoordinates(
+            body.lat !== undefined ? body.lat : existing.lat,
+            body.lng !== undefined ? body.lng : existing.lng
+          )
+        : null;
+    if (coords && !coords.valid) {
+      return NextResponse.json(
+        { error: "Please provide valid Latitude and Longitude coordinates, or clear both.", field: "location" },
+        { status: 400 }
+      );
     }
 
     const updated = await prisma.meeting.update({
@@ -50,21 +143,24 @@ export async function PATCH(
         ...(typeof body.time24 === "string" ? { time24: body.time24.trim() } : {}),
         ...(typeof body.timezone === "string" ? { timezone: body.timezone } : {}),
         ...(typeof body.format === "string"
-          ? { format: body.format as "ZOOM" | "IN_PERSON" | "HYBRID" }
+          ? { format: body.format.trim() as MeetingFormatValue }
           : {}),
         ...(typeof body.accessType === "string"
-          ? { accessType: body.accessType as "OPEN" | "CLOSED" }
+          ? { accessType: body.accessType.trim() as AccessTypeValue }
           : {}),
-        ...(body.venueName !== undefined ? { venueName: (body.venueName as string) || null } : {}),
-        ...(body.address !== undefined ? { address: (body.address as string) || null } : {}),
+        ...(body.venueName !== undefined
+          ? { venueName: typeof body.venueName === "string" ? body.venueName.trim() || null : null }
+          : {}),
+        ...(body.address !== undefined
+          ? { address: typeof body.address === "string" ? body.address.trim() || null : null }
+          : {}),
         ...(body.entryNotes !== undefined
-          ? { entryNotes: (body.entryNotes as string) || null }
+          ? { entryNotes: typeof body.entryNotes === "string" ? body.entryNotes.trim() || null : null }
           : {}),
         ...(body.entryNotesId !== undefined
-          ? { entryNotesId: (body.entryNotesId as string) || null }
+          ? { entryNotesId: typeof body.entryNotesId === "string" ? body.entryNotesId.trim() || null : null }
           : {}),
-        ...(body.lat !== undefined ? { lat: body.lat === null ? null : Number(body.lat) } : {}),
-        ...(body.lng !== undefined ? { lng: body.lng === null ? null : Number(body.lng) } : {}),
+        ...(coords ? { lat: coords.lat, lng: coords.lng } : {}),
         ...(body.zoomUrl !== undefined || body.zoomMeetingId !== undefined
           ? {
               zoomUrl: normalizeZoomJoinUrl(
@@ -82,7 +178,7 @@ export async function PATCH(
           ? { zoomPasscode: (body.zoomPasscode as string)?.trim() || null }
           : {}),
         ...(body.contactNote !== undefined
-          ? { contactNote: (body.contactNote as string) || null }
+          ? { contactNote: typeof body.contactNote === "string" ? body.contactNote.trim() || null : null }
           : {}),
         ...(resolvedMedia
           ? {
@@ -119,8 +215,12 @@ export async function PATCH(
       whatsappText,
       whatsappShareUrl: buildWhatsAppShareUrl(whatsappText),
     });
-  } catch {
-    return NextResponse.json({ error: "Failed to update meeting." }, { status: 500 });
+  } catch (err) {
+    console.error(`[PATCH /api/meetings/${id}] Unexpected error:`, err);
+    return NextResponse.json(
+      { error: "Server error while updating the meeting. Please try again in a moment." },
+      { status: 500 }
+    );
   }
 }
 
@@ -152,7 +252,11 @@ export async function DELETE(
       },
     });
     return NextResponse.json({ ok: true });
-  } catch {
-    return NextResponse.json({ error: "Failed to delete meeting." }, { status: 500 });
+  } catch (err) {
+    console.error(`[DELETE /api/meetings/${id}] Unexpected error:`, err);
+    return NextResponse.json(
+      { error: "Server error while removing the meeting. Please try again in a moment." },
+      { status: 500 }
+    );
   }
 }

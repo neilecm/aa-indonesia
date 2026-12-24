@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { JoinZoomButton } from "@/components/JoinZoomButton";
 import { MapPinPicker } from "@/components/MapPinPicker";
 import {
@@ -11,6 +11,13 @@ import { COUNTRY_OPTIONS, CountryFlag, LanguagePills } from "@/components/Countr
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { useLanguage } from "@/components/LanguageProvider";
 import { STALE_LISTING_DAYS } from "@/lib/listings";
+import {
+  validateContactInput,
+  validateMeetingInput,
+  validateRegionName,
+  type ContactFieldKey,
+  type MeetingFieldKey,
+} from "@/lib/listing-validation";
 
 function getExpiryBadge(lastConfirmedAt: string): string | null {
   const days = Math.floor((Date.now() - new Date(lastConfirmedAt).getTime()) / 86400000);
@@ -52,6 +59,8 @@ interface MyMeeting {
   lat: number | null;
   lng: number | null;
   imageUrl: string | null;
+  videoUrl?: string | null;
+  youtubeUrl?: string | null;
   isPaused: boolean;
   isVerified: boolean;
   isHiddenByReport: boolean;
@@ -96,9 +105,12 @@ const CONTACT_REGIONS: Region[] = [
   { slug: "al-anon", name: "Al-Anon" },
 ];
 
-const input = "w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm";
+const inputBase = "w-full rounded-xl border bg-white px-3 py-2 text-sm transition";
+const inputNormal = `${inputBase} border-slate-300`;
+const inputError = `${inputBase} border-red-500 ring-2 ring-red-100`;
 const labelCls = "mb-1 block text-xs font-semibold text-[#1f1f1f]";
-const btn = "rounded-xl bg-[#0b57d0] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#0842a0] disabled:opacity-50";
+const btn =
+  "inline-flex w-fit shrink-0 items-center justify-center rounded-xl bg-[#0b57d0] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#0842a0] disabled:cursor-not-allowed disabled:opacity-50";
 const pill =
   "rounded-full bg-[#f0f4f9] px-3 py-1 text-xs font-medium text-[#1f1f1f] hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50";
 
@@ -137,8 +149,16 @@ const EMPTY_CONTACT = {
   showEmailPublic: true,
 };
 
+function focusElement(el: HTMLElement | null) {
+  if (!el) return;
+  el.scrollIntoView({ behavior: "smooth", block: "center" });
+  if (typeof (el as HTMLInputElement).focus === "function") {
+    (el as HTMLInputElement).focus({ preventScroll: true });
+  }
+}
+
 export default function MyListingsPage() {
-  const { locale: lang } = useLanguage();
+  const { locale: lang, t } = useLanguage();
   const [regions, setRegions] = useState<Region[]>(BUILTIN);
   const [meetings, setMeetings] = useState<MyMeeting[]>([]);
   const [contacts, setContacts] = useState<MyContact[]>([]);
@@ -147,18 +167,42 @@ export default function MyListingsPage() {
   const [meetingFeedback, setMeetingFeedback] = useState<FormFeedback | null>(null);
   const [contactFeedback, setContactFeedback] = useState<FormFeedback | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [busyForm, setBusyForm] = useState<"region" | "meeting" | "contact" | null>(null);
   const [rowFeedback, setRowFeedback] = useState<Record<string, FormFeedback>>({});
 
   const [newRegion, setNewRegion] = useState("");
+  const [regionError, setRegionError] = useState(false);
+
   const [m, setM] = useState(EMPTY_MEETING);
+  const [meetingErrors, setMeetingErrors] = useState<Partial<Record<MeetingFieldKey, boolean>>>({});
   const [photoFile, setPhotoFile] = useState<File | null>(null);
-  const [uploadedMedia, setUploadedMedia] =
-    useState<UploadedMediaResult | null>(null);
+  const [uploadedMedia, setUploadedMedia] = useState<UploadedMediaResult | null>(null);
   const [isUploadingMedia, setIsUploadingMedia] = useState(false);
   const [editingMeetingId, setEditingMeetingId] = useState<string | null>(null);
+  const [editingVideoUrl, setEditingVideoUrl] = useState<string | null>(null);
 
   const [c, setC] = useState(EMPTY_CONTACT);
+  const [contactErrors, setContactErrors] = useState<Partial<Record<ContactFieldKey, boolean>>>({});
   const [editingContactId, setEditingContactId] = useState<string | null>(null);
+
+  const newRegionRef = useRef<HTMLInputElement | null>(null);
+  const meetingTitleRef = useRef<HTMLInputElement | null>(null);
+  const meetingCityRef = useRef<HTMLSelectElement | null>(null);
+  const meetingFormatRef = useRef<HTMLSelectElement | null>(null);
+  const meetingAccessRef = useRef<HTMLSelectElement | null>(null);
+  const meetingDayRef = useRef<HTMLSelectElement | null>(null);
+  const meetingTimeRef = useRef<HTMLInputElement | null>(null);
+  const meetingVenueRef = useRef<HTMLInputElement | null>(null);
+  const meetingMapRef = useRef<HTMLDivElement | null>(null);
+  const meetingZoomUrlRef = useRef<HTMLInputElement | null>(null);
+  const meetingZoomIdRef = useRef<HTMLInputElement | null>(null);
+  const meetingMediaRef = useRef<HTMLDivElement | null>(null);
+
+  const contactNameRef = useRef<HTMLInputElement | null>(null);
+  const contactRegionRef = useRef<HTMLSelectElement | null>(null);
+  const contactPhoneRef = useRef<HTMLInputElement | null>(null);
+  const contactEmailRef = useRef<HTMLInputElement | null>(null);
+  const contactMapRef = useRef<HTMLDivElement | null>(null);
 
   const DAYS = lang === "id" ? DAYS_ID : DAYS_EN;
 
@@ -178,79 +222,263 @@ export default function MyListingsPage() {
     void load();
   }, [load]);
 
+  function focusMeetingField(field?: string) {
+    switch (field) {
+      case "title":
+        focusElement(meetingTitleRef.current);
+        break;
+      case "city":
+        focusElement(meetingCityRef.current);
+        break;
+      case "format":
+        focusElement(meetingFormatRef.current);
+        break;
+      case "accessType":
+        focusElement(meetingAccessRef.current);
+        break;
+      case "dayOfWeek":
+        focusElement(meetingDayRef.current);
+        break;
+      case "time24":
+        focusElement(meetingTimeRef.current);
+        break;
+      case "venueName":
+      case "address":
+        focusElement(meetingVenueRef.current);
+        break;
+      case "location":
+        focusElement(meetingMapRef.current);
+        break;
+      case "zoomUrl":
+        focusElement(meetingZoomUrlRef.current);
+        break;
+      case "zoomMeetingId":
+        focusElement(meetingZoomIdRef.current);
+        break;
+      case "mediaUrl":
+        focusElement(meetingMediaRef.current);
+        break;
+      default:
+        break;
+    }
+  }
+
+  function focusContactField(field?: string) {
+    switch (field) {
+      case "firstName":
+        focusElement(contactNameRef.current);
+        break;
+      case "region":
+        focusElement(contactRegionRef.current);
+        break;
+      case "phone":
+        focusElement(contactPhoneRef.current);
+        break;
+      case "email":
+        focusElement(contactEmailRef.current);
+        break;
+      case "location":
+        focusElement(contactMapRef.current);
+        break;
+      default:
+        break;
+    }
+  }
+
   async function addRegion(e: React.FormEvent) {
     e.preventDefault();
+    if (busyForm) return;
     setRegionFeedback(null);
-    const res = await fetch("/api/regions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: newRegion }),
-    });
-    const d = await res.json();
-    if (!res.ok) {
-      setRegionFeedback({ text: d.error ?? "Could not add hometown.", isError: true });
+    setRegionError(false);
+
+    const issue = validateRegionName(newRegion, lang);
+    if (issue) {
+      setRegionError(true);
+      setRegionFeedback({ text: issue.error, isError: true });
+      focusElement(newRegionRef.current);
       return;
     }
-    setRegionFeedback({ text: `Hometown "${d.region.name}" is available.`, isError: false });
-    setNewRegion("");
-    setM((p) => ({ ...p, city: d.region.slug }));
-    await load();
+
+    setBusyForm("region");
+    try {
+      const res = await fetch("/api/regions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: newRegion }),
+      });
+      const d = (await res.json().catch(() => null)) as {
+        error?: string;
+        region?: Region;
+      } | null;
+      if (!res.ok || !d?.region) {
+        setRegionError(true);
+        setRegionFeedback({
+          text: d?.error ?? t.myListings.unexpectedServerError,
+          isError: true,
+        });
+        focusElement(newRegionRef.current);
+        return;
+      }
+      setRegionFeedback({
+        text:
+          lang === "id"
+            ? `Kota asal "${d.region.name}" telah ditambahkan.`
+            : `Hometown "${d.region.name}" is available.`,
+        isError: false,
+      });
+      setNewRegion("");
+      setM((p) => ({ ...p, city: d.region!.slug }));
+      await load();
+    } catch {
+      setRegionFeedback({ text: t.myListings.unexpectedServerError, isError: true });
+    } finally {
+      setBusyForm(null);
+    }
   }
 
   async function saveMeeting(e: React.FormEvent) {
     e.preventDefault();
-    if (isUploadingMedia) return;
+    if (isUploadingMedia || busyForm) return;
     setMeetingFeedback(null);
-    const finalImageUrl =
-      uploadedMedia?.url || m.imageUrl.trim() || undefined;
+    setMeetingErrors({});
 
-    const parsedLat = m.lat.trim() !== "" && !Number.isNaN(Number(m.lat)) ? Number(m.lat) : null;
-    const parsedLng = m.lng.trim() !== "" && !Number.isNaN(Number(m.lng)) ? Number(m.lng) : null;
+    const issue = validateMeetingInput(
+      {
+        title: m.title,
+        city: m.city,
+        dayOfWeek: m.dayOfWeek,
+        time24: m.time24,
+        format: m.format,
+        accessType: m.accessType,
+        venueName: m.venueName,
+        address: m.address,
+        lat: m.lat,
+        lng: m.lng,
+        zoomUrl: m.zoomUrl,
+        zoomMeetingId: m.zoomMeetingId,
+        mediaUrl: uploadedMedia ? undefined : m.imageUrl,
+      },
+      lang
+    );
+
+    if (issue) {
+      const nextErrors: Partial<Record<MeetingFieldKey, boolean>> = {
+        [issue.field]: true,
+      };
+      if (
+        issue.field === "zoomUrl" &&
+        m.format !== "IN_PERSON" &&
+        !m.zoomUrl.trim() &&
+        !m.zoomMeetingId.trim()
+      ) {
+        nextErrors.zoomMeetingId = true;
+      }
+      setMeetingErrors(nextErrors);
+      setMeetingFeedback({ text: issue.error, isError: true });
+      focusMeetingField(issue.field);
+      return;
+    }
+
+    const rawMediaText = m.imageUrl.trim();
+    const isLocalMedia =
+      rawMediaText.startsWith("/api/media/") ||
+      rawMediaText.startsWith("/uploads/") ||
+      rawMediaText.startsWith("/venues/");
+
+    let mediaPayload: {
+      imageUrl?: string | null;
+      videoUrl?: string | null;
+      youtubeUrl?: string | null;
+    } = {};
+
+    if (uploadedMedia) {
+      if (uploadedMedia.kind === "video") {
+        mediaPayload = { videoUrl: uploadedMedia.url, imageUrl: null, youtubeUrl: null };
+      } else {
+        mediaPayload = { imageUrl: uploadedMedia.url, videoUrl: null, youtubeUrl: null };
+      }
+    } else if (rawMediaText) {
+      if (isLocalMedia) {
+        if (editingVideoUrl && rawMediaText === editingVideoUrl) {
+          mediaPayload = { videoUrl: rawMediaText, imageUrl: null, youtubeUrl: null };
+        } else {
+          mediaPayload = { imageUrl: rawMediaText, videoUrl: null, youtubeUrl: null };
+        }
+      } else {
+        mediaPayload = { imageUrl: null, videoUrl: null, youtubeUrl: rawMediaText };
+      }
+    } else if (editingMeetingId) {
+      mediaPayload = { imageUrl: null, videoUrl: null, youtubeUrl: null };
+    }
+
+    const parsedLat = m.lat.trim() !== "" ? Number(m.lat) : null;
+    const parsedLng = m.lng.trim() !== "" ? Number(m.lng) : null;
     const payload = {
-      title: m.title,
+      title: m.title.trim(),
       city: m.city,
       dayOfWeek: Number(m.dayOfWeek),
-      time24: m.time24,
+      time24: m.time24.trim(),
       format: m.format,
       accessType: m.accessType,
-      venueName: m.venueName,
-      address: m.address,
-      entryNotes: m.entryNotes,
-      contactNote: m.contactNote,
+      venueName: m.venueName.trim(),
+      address: m.address.trim(),
+      entryNotes: m.entryNotes.trim(),
+      contactNote: m.contactNote.trim(),
       lat: parsedLat,
       lng: parsedLng,
-      zoomUrl: m.zoomUrl,
-      zoomMeetingId: m.zoomMeetingId,
-      zoomPasscode: m.zoomPasscode,
-      imageUrl: finalImageUrl,
+      zoomUrl: m.format === "IN_PERSON" ? "" : m.zoomUrl.trim(),
+      zoomMeetingId: m.format === "IN_PERSON" ? "" : m.zoomMeetingId.trim(),
+      zoomPasscode: m.format === "IN_PERSON" ? "" : m.zoomPasscode.trim(),
+      ...mediaPayload,
     };
 
     const url = editingMeetingId ? `/api/meetings/${editingMeetingId}` : "/api/meetings";
     const method = editingMeetingId ? "PATCH" : "POST";
-    const res = await fetch(url, {
-      method,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const d = await res.json();
-    if (!res.ok) {
-      setMeetingFeedback({ text: d.error ?? "Could not save meeting.", isError: true });
-      return;
+
+    setBusyForm("meeting");
+    try {
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const d = (await res.json().catch(() => null)) as {
+        error?: string;
+        field?: MeetingFieldKey;
+      } | null;
+      if (!res.ok) {
+        if (d?.field) {
+          setMeetingErrors({ [d.field]: true });
+          focusMeetingField(d.field);
+        }
+        setMeetingFeedback({
+          text: d?.error ?? t.myListings.unexpectedServerError,
+          isError: true,
+        });
+        return;
+      }
+      setMeetingFeedback({
+        text: editingMeetingId ? t.myListings.meetingUpdated : t.myListings.meetingPublished,
+        isError: false,
+      });
+      setEditingMeetingId(null);
+      setEditingVideoUrl(null);
+      setM(EMPTY_MEETING);
+      setPhotoFile(null);
+      setUploadedMedia(null);
+      await load();
+    } catch {
+      setMeetingFeedback({ text: t.myListings.unexpectedServerError, isError: true });
+    } finally {
+      setBusyForm(null);
     }
-    setMeetingFeedback({
-      text: editingMeetingId ? "Meeting updated." : "Meeting published.",
-      isError: false,
-    });
-    setEditingMeetingId(null);
-    setM(EMPTY_MEETING);
-    setPhotoFile(null);
-    setUploadedMedia(null);
-    await load();
   }
 
   function startEditMeeting(x: MyMeeting) {
     setMeetingFeedback(null);
+    setMeetingErrors({});
     setEditingMeetingId(x.id);
+    setEditingVideoUrl(x.videoUrl ?? null);
     setPhotoFile(null);
     setUploadedMedia(null);
     setM({
@@ -259,7 +487,7 @@ export default function MyListingsPage() {
       dayOfWeek: x.dayOfWeek,
       time24: x.time24,
       format: x.format,
-      accessType: x.accessType ?? "OPEN",
+      accessType: x.accessType === "CLOSED" ? "CLOSED" : "OPEN",
       venueName: x.venueName ?? "",
       address: x.address ?? "",
       entryNotes: x.entryNotes ?? "",
@@ -269,40 +497,91 @@ export default function MyListingsPage() {
       zoomUrl: x.zoomUrl ?? "",
       zoomMeetingId: x.zoomMeetingId ?? "",
       zoomPasscode: x.zoomPasscode ?? "",
-      imageUrl: x.imageUrl ?? "",
+      imageUrl: x.imageUrl ?? x.videoUrl ?? x.youtubeUrl ?? "",
     });
   }
 
   async function saveContact(e: React.FormEvent) {
     e.preventDefault();
+    if (busyForm) return;
     setContactFeedback(null);
+    setContactErrors({});
+
+    const issue = validateContactInput(
+      {
+        firstName: c.firstName,
+        region: c.region,
+        phone: c.phone,
+        email: c.email,
+        lat: c.lat,
+        lng: c.lng,
+      },
+      lang
+    );
+
+    if (issue) {
+      const nextErrors: Partial<Record<ContactFieldKey, boolean>> = {
+        [issue.field]: true,
+      };
+      if (issue.field === "phone" && !c.phone.trim() && !c.email.trim()) {
+        nextErrors.email = true;
+      }
+      setContactErrors(nextErrors);
+      setContactFeedback({ text: issue.error, isError: true });
+      focusContactField(issue.field);
+      return;
+    }
+
     const url = editingContactId ? `/api/contacts/${editingContactId}` : "/api/contacts";
     const method = editingContactId ? "PATCH" : "POST";
     const payload = {
       ...c,
+      firstName: c.firstName.trim(),
+      phone: c.phone.trim(),
+      email: c.email.trim(),
       lat: c.lat.trim() !== "" && !Number.isNaN(Number(c.lat)) ? Number(c.lat) : null,
       lng: c.lng.trim() !== "" && !Number.isNaN(Number(c.lng)) ? Number(c.lng) : null,
     };
-    const res = await fetch(url, {
-      method,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const d = await res.json();
-    if (!res.ok) {
-      setContactFeedback({ text: d.error ?? "Could not save contact.", isError: true });
-      return;
+
+    setBusyForm("contact");
+    try {
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const d = (await res.json().catch(() => null)) as {
+        error?: string;
+        field?: ContactFieldKey;
+      } | null;
+      if (!res.ok) {
+        if (d?.field) {
+          setContactErrors({ [d.field]: true });
+          focusContactField(d.field);
+        }
+        setContactFeedback({
+          text: d?.error ?? t.myListings.unexpectedServerError,
+          isError: true,
+        });
+        return;
+      }
+      setContactFeedback({
+        text: editingContactId ? t.myListings.contactUpdated : t.myListings.contactPublished,
+        isError: false,
+      });
+      setEditingContactId(null);
+      setC(EMPTY_CONTACT);
+      await load();
+    } catch {
+      setContactFeedback({ text: t.myListings.unexpectedServerError, isError: true });
+    } finally {
+      setBusyForm(null);
     }
-    setContactFeedback({
-      text: editingContactId ? "Contact updated." : "Contact published.",
-      isError: false,
-    });
-    setEditingContactId(null);
-    setC(EMPTY_CONTACT);
-    await load();
   }
 
   function startEditContact(x: MyContact) {
+    setContactFeedback(null);
+    setContactErrors({});
     setEditingContactId(x.id);
     setC({
       firstName: x.firstName,
@@ -335,9 +614,9 @@ export default function MyListingsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ confirm: true }),
       });
-      const d = (await res.json().catch(() => ({}))) as { error?: string };
+      const d = (await res.json().catch(() => null)) as { error?: string } | null;
       if (!res.ok) {
-        const errText = d.error ?? "Could not confirm active status.";
+        const errText = d?.error ?? t.myListings.unexpectedServerError;
         setRowFeedback((prev) => ({ ...prev, [id]: { text: errText, isError: true } }));
         setMsg(errText);
         return;
@@ -357,7 +636,7 @@ export default function MyListingsPage() {
       setMsg(okText);
       await load();
     } catch {
-      const errText = "Network error. Please try again.";
+      const errText = t.myListings.unexpectedServerError;
       setRowFeedback((prev) => ({ ...prev, [id]: { text: errText, isError: true } }));
       setMsg(errText);
     } finally {
@@ -375,9 +654,9 @@ export default function MyListingsPage() {
     });
     try {
       const res = await fetch(`/api/meetings/${id}`, { method: "DELETE" });
-      const d = (await res.json().catch(() => ({}))) as { error?: string };
+      const d = (await res.json().catch(() => null)) as { error?: string } | null;
       if (!res.ok) {
-        const errText = d.error ?? "Could not remove meeting.";
+        const errText = d?.error ?? t.myListings.unexpectedServerError;
         setRowFeedback((prev) => ({ ...prev, [id]: { text: errText, isError: true } }));
         setMsg(errText);
         return;
@@ -386,6 +665,7 @@ export default function MyListingsPage() {
       setMeetings((prev) => prev.filter((item) => item.id !== id));
       if (editingMeetingId === id) {
         setEditingMeetingId(null);
+        setEditingVideoUrl(null);
         setM(EMPTY_MEETING);
         setPhotoFile(null);
         setUploadedMedia(null);
@@ -394,7 +674,7 @@ export default function MyListingsPage() {
       setMsg(okText);
       await load();
     } catch {
-      const errText = "Network error. Please try again.";
+      const errText = t.myListings.unexpectedServerError;
       setRowFeedback((prev) => ({ ...prev, [id]: { text: errText, isError: true } }));
       setMsg(errText);
     } finally {
@@ -417,9 +697,9 @@ export default function MyListingsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ isPaused: nextPaused }),
       });
-      const d = (await res.json().catch(() => ({}))) as { error?: string };
+      const d = (await res.json().catch(() => null)) as { error?: string } | null;
       if (!res.ok) {
-        const errText = d.error ?? "Could not update meeting status.";
+        const errText = d?.error ?? t.myListings.unexpectedServerError;
         setRowFeedback((prev) => ({ ...prev, [x.id]: { text: errText, isError: true } }));
         setMsg(errText);
         return;
@@ -434,7 +714,7 @@ export default function MyListingsPage() {
       setMsg(okText);
       await load();
     } catch {
-      const errText = "Network error. Please try again.";
+      const errText = t.myListings.unexpectedServerError;
       setRowFeedback((prev) => ({ ...prev, [x.id]: { text: errText, isError: true } }));
       setMsg(errText);
     } finally {
@@ -452,9 +732,9 @@ export default function MyListingsPage() {
     });
     try {
       const res = await fetch(`/api/contacts/${id}`, { method: "DELETE" });
-      const d = (await res.json().catch(() => ({}))) as { error?: string };
+      const d = (await res.json().catch(() => null)) as { error?: string } | null;
       if (!res.ok) {
-        const errText = d.error ?? "Could not remove contact.";
+        const errText = d?.error ?? t.myListings.unexpectedServerError;
         setRowFeedback((prev) => ({ ...prev, [id]: { text: errText, isError: true } }));
         setMsg(errText);
         return;
@@ -469,7 +749,7 @@ export default function MyListingsPage() {
       setMsg(okText);
       await load();
     } catch {
-      const errText = "Network error. Please try again.";
+      const errText = t.myListings.unexpectedServerError;
       setRowFeedback((prev) => ({ ...prev, [id]: { text: errText, isError: true } }));
       setMsg(errText);
     } finally {
@@ -500,21 +780,26 @@ export default function MyListingsPage() {
         <h2 className="text-base font-semibold">
           {lang === "id" ? "Tambah kota asal saya" : "Add my hometown"}
         </h2>
-        <form onSubmit={addRegion} className="mt-3 space-y-2">
+        <form onSubmit={addRegion} noValidate className="mt-3 space-y-2">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
             <div className="flex-1">
               <label className={labelCls}>{lang === "id" ? "Nama kota *" : "Hometown name *"}</label>
               <input
+                ref={newRegionRef}
                 aria-label="Hometown name"
-                className={input}
+                className={regionError ? inputError : inputNormal}
                 placeholder={lang === "id" ? "mis. Bandung" : "e.g. Bandung"}
                 value={newRegion}
-                onChange={(e) => setNewRegion(e.target.value)}
-                required
+                onChange={(e) => {
+                  setNewRegion(e.target.value);
+                  if (regionError) setRegionError(false);
+                }}
               />
             </div>
-            <button className={btn} data-testid="add-region">
-              {lang === "id" ? "Tambah kota" : "Add hometown"}
+            <button className={btn} data-testid="add-region" disabled={busyForm === "region"}>
+              {busyForm === "region"
+                ? lang === "id" ? "Menambahkan..." : "Adding..."
+                : lang === "id" ? "Tambah kota" : "Add hometown"}
             </button>
           </div>
           {regionFeedback && (
@@ -543,21 +828,48 @@ export default function MyListingsPage() {
           {editingMeetingId && (
             <button
               type="button"
-              onClick={() => { setEditingMeetingId(null); setM(EMPTY_MEETING); setPhotoFile(null); }}
+              onClick={() => {
+                setEditingMeetingId(null);
+                setEditingVideoUrl(null);
+                setM(EMPTY_MEETING);
+                setPhotoFile(null);
+                setUploadedMedia(null);
+                setMeetingErrors({});
+                setMeetingFeedback(null);
+              }}
               className={pill}
             >
               {lang === "id" ? "Batal ubah" : "Cancel edit"}
             </button>
           )}
         </div>
-        <form onSubmit={saveMeeting} className="mt-3 grid gap-3 sm:grid-cols-2">
+        <form onSubmit={saveMeeting} noValidate className="mt-3 grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <label className={labelCls}>{lang === "id" ? "Nama pertemuan *" : "Meeting name *"}</label>
-            <input aria-label="Meeting name" className={input} placeholder={lang === "id" ? "mis. Kemang Evening" : "e.g. Kemang Evening"} value={m.title} onChange={(e) => setM({ ...m, title: e.target.value })} required />
+            <input
+              ref={meetingTitleRef}
+              aria-label="Meeting name"
+              className={meetingErrors.title ? inputError : inputNormal}
+              placeholder={lang === "id" ? "mis. Kemang Evening" : "e.g. Kemang Evening"}
+              value={m.title}
+              onChange={(e) => {
+                setM({ ...m, title: e.target.value });
+                if (meetingErrors.title) setMeetingErrors((p) => ({ ...p, title: false }));
+              }}
+            />
           </div>
           <div>
             <label className={labelCls}>{lang === "id" ? "Kota / wilayah *" : "City / area *"}</label>
-            <select aria-label="Hometown" className={input} value={m.city} onChange={(e) => setM({ ...m, city: e.target.value })}>
+            <select
+              ref={meetingCityRef}
+              aria-label="Hometown"
+              className={meetingErrors.city ? inputError : inputNormal}
+              value={m.city}
+              onChange={(e) => {
+                setM({ ...m, city: e.target.value });
+                if (meetingErrors.city) setMeetingErrors((p) => ({ ...p, city: false }));
+              }}
+            >
               {regions.map((r) => (
                 <option key={r.slug} value={r.slug}>{r.name}</option>
               ))}
@@ -565,7 +877,22 @@ export default function MyListingsPage() {
           </div>
           <div>
             <label className={labelCls}>{lang === "id" ? "Format *" : "Format *"}</label>
-            <select aria-label="Format" className={input} value={m.format} onChange={(e) => setM({ ...m, format: e.target.value })}>
+            <select
+              ref={meetingFormatRef}
+              aria-label="Format"
+              className={meetingErrors.format ? inputError : inputNormal}
+              value={m.format}
+              onChange={(e) => {
+                const nextFormat = e.target.value;
+                setM({ ...m, format: nextFormat });
+                setMeetingErrors((p) => ({
+                  ...p,
+                  format: false,
+                  ...(nextFormat === "IN_PERSON" ? { zoomUrl: false, zoomMeetingId: false } : {}),
+                  ...(nextFormat === "ZOOM" ? { venueName: false } : {}),
+                }));
+              }}
+            >
               <option value="ZOOM">Zoom</option>
               <option value="IN_PERSON">{lang === "id" ? "Tatap muka" : "In person"}</option>
               <option value="HYBRID">Hybrid</option>
@@ -573,19 +900,32 @@ export default function MyListingsPage() {
           </div>
           <div>
             <label className={labelCls}>{lang === "id" ? "Tipe akses *" : "Access type *"}</label>
-            <select aria-label="Access type" className={input} value={m.accessType} onChange={(e) => setM({ ...m, accessType: e.target.value })}>
+            <select
+              ref={meetingAccessRef}
+              aria-label="Access type"
+              className={meetingErrors.accessType ? inputError : inputNormal}
+              value={m.accessType}
+              onChange={(e) => {
+                setM({ ...m, accessType: e.target.value });
+                if (meetingErrors.accessType) setMeetingErrors((p) => ({ ...p, accessType: false }));
+              }}
+            >
               <option value="OPEN">{lang === "id" ? "Terbuka (Open)" : "Open"}</option>
               <option value="CLOSED">{lang === "id" ? "Tertutup (Closed)" : "Closed"}</option>
-              <option value="WOMEN">{lang === "id" ? "Khusus Wanita" : "Women"}</option>
-              <option value="MEN">{lang === "id" ? "Khusus Pria" : "Men"}</option>
-              <option value="BEGINNERS">{lang === "id" ? "Pemula" : "Beginners"}</option>
-              <option value="BIG_BOOK">Big Book</option>
-              <option value="STEP_STUDY">Step Study</option>
             </select>
           </div>
           <div>
             <label className={labelCls}>{lang === "id" ? "Hari *" : "Day *"}</label>
-            <select aria-label="Day" className={input} value={m.dayOfWeek} onChange={(e) => setM({ ...m, dayOfWeek: Number(e.target.value) })}>
+            <select
+              ref={meetingDayRef}
+              aria-label="Day"
+              className={meetingErrors.dayOfWeek ? inputError : inputNormal}
+              value={m.dayOfWeek}
+              onChange={(e) => {
+                setM({ ...m, dayOfWeek: Number(e.target.value) });
+                if (meetingErrors.dayOfWeek) setMeetingErrors((p) => ({ ...p, dayOfWeek: false }));
+              }}
+            >
               {DAYS.map((d, i) => (
                 <option key={d} value={i}>{d}</option>
               ))}
@@ -593,55 +933,156 @@ export default function MyListingsPage() {
           </div>
           <div>
             <label className={labelCls}>{lang === "id" ? "Waktu *" : "Time *"}</label>
-            <input aria-label="Time" type="time" className={input} value={m.time24} onChange={(e) => setM({ ...m, time24: e.target.value })} required />
+            <input
+              ref={meetingTimeRef}
+              aria-label="Time"
+              type="time"
+              className={meetingErrors.time24 ? inputError : inputNormal}
+              value={m.time24}
+              onChange={(e) => {
+                setM({ ...m, time24: e.target.value });
+                if (meetingErrors.time24) setMeetingErrors((p) => ({ ...p, time24: false }));
+              }}
+            />
           </div>
           <div>
-            <label className={labelCls}>{lang === "id" ? "Nama tempat" : "Venue"}</label>
-            <input aria-label="Venue" className={input} placeholder={lang === "id" ? "mis. KOI Kemang" : "e.g. KOI Kemang"} value={m.venueName} onChange={(e) => setM({ ...m, venueName: e.target.value })} />
+            <label className={labelCls}>
+              {lang === "id"
+                ? `Nama tempat${m.format !== "ZOOM" ? " *" : ""}`
+                : `Venue${m.format !== "ZOOM" ? " *" : ""}`}
+            </label>
+            <input
+              ref={meetingVenueRef}
+              aria-label="Venue"
+              className={meetingErrors.venueName ? inputError : inputNormal}
+              placeholder={lang === "id" ? "mis. KOI Kemang" : "e.g. KOI Kemang"}
+              value={m.venueName}
+              onChange={(e) => {
+                setM({ ...m, venueName: e.target.value });
+                if (meetingErrors.venueName) setMeetingErrors((p) => ({ ...p, venueName: false }));
+              }}
+            />
           </div>
           <div>
             <label className={labelCls}>{lang === "id" ? "Alamat" : "Address"}</label>
-            <input aria-label="Address" className={input} placeholder={lang === "id" ? "mis. Jl. Kemang Raya No. 72" : "e.g. Jl. Kemang Raya No. 72"} value={m.address} onChange={(e) => setM({ ...m, address: e.target.value })} />
+            <input
+              aria-label="Address"
+              className={meetingErrors.address ? inputError : inputNormal}
+              placeholder={lang === "id" ? "mis. Jl. Kemang Raya No. 72" : "e.g. Jl. Kemang Raya No. 72"}
+              value={m.address}
+              onChange={(e) => {
+                setM({ ...m, address: e.target.value });
+                if (meetingErrors.venueName || meetingErrors.address) {
+                  setMeetingErrors((p) => ({ ...p, venueName: false, address: false }));
+                }
+              }}
+            />
           </div>
           <div>
             <label className={labelCls}>{lang === "id" ? "Catatan masuk / ruangan" : "Entry / room notes"}</label>
-            <input aria-label="Entry notes" className={input} placeholder={lang === "id" ? "mis. Lantai 2" : "e.g. 2nd floor"} value={m.entryNotes} onChange={(e) => setM({ ...m, entryNotes: e.target.value })} />
+            <input
+              aria-label="Entry notes"
+              className={inputNormal}
+              placeholder={lang === "id" ? "mis. Lantai 2" : "e.g. 2nd floor"}
+              value={m.entryNotes}
+              onChange={(e) => setM({ ...m, entryNotes: e.target.value })}
+            />
           </div>
           <div>
             <label className={labelCls}>{lang === "id" ? "Catatan kontak" : "Contact note"}</label>
-            <input aria-label="Contact note" className={input} placeholder={lang === "id" ? "mis. Tanya staf tentang AA" : "e.g. Ask staff for AA"} value={m.contactNote} onChange={(e) => setM({ ...m, contactNote: e.target.value })} />
+            <input
+              aria-label="Contact note"
+              className={inputNormal}
+              placeholder={lang === "id" ? "mis. Tanya staf tentang AA" : "e.g. Ask staff for AA"}
+              value={m.contactNote}
+              onChange={(e) => setM({ ...m, contactNote: e.target.value })}
+            />
           </div>
-          <div className="sm:col-span-2">
+          <div
+            ref={meetingMapRef}
+            className={`sm:col-span-2 ${meetingErrors.location ? "rounded-2xl ring-2 ring-red-200 p-1" : ""}`}
+          >
             <MapPinPicker
               lat={m.lat}
               lng={m.lng}
-              onChange={(lat, lng) => setM({ ...m, lat, lng })}
+              onChange={(lat, lng) => {
+                setM({ ...m, lat, lng });
+                if (meetingErrors.location || meetingErrors.venueName) {
+                  setMeetingErrors((p) => ({ ...p, location: false, venueName: false }));
+                }
+              }}
               defaultSearch={[m.venueName, m.address, m.city].filter(Boolean).join(", ")}
               label={lang === "id" ? "Pin Lokasi Google Maps (Cari alamat atau klik peta)" : "Google Maps Location Pin (Search address or click map to drop pin)"}
             />
           </div>
-          {m.format !== "IN_PERSON" && (
+          {m.format !== "IN_PERSON" ? (
             <>
+              <div className="sm:col-span-2 rounded-xl border border-slate-200 bg-[#f8fafc] px-3 py-2 text-xs text-[#444746]">
+                {t.myListings.zoomRequiredHelper}
+              </div>
               <div className="sm:col-span-2">
-                <label className={labelCls}>Zoom link</label>
-                <input aria-label="Zoom link" className={input} placeholder="https://zoom.us/j/... (optional if you give an ID)" value={m.zoomUrl} onChange={(e) => setM({ ...m, zoomUrl: e.target.value })} />
+                <label className={labelCls}>Zoom link *</label>
+                <input
+                  ref={meetingZoomUrlRef}
+                  aria-label="Zoom link"
+                  className={meetingErrors.zoomUrl ? inputError : inputNormal}
+                  placeholder="https://us02web.zoom.us/j/... (or fill Zoom meeting ID below)"
+                  value={m.zoomUrl}
+                  onChange={(e) => {
+                    setM({ ...m, zoomUrl: e.target.value });
+                    if (meetingErrors.zoomUrl || meetingErrors.zoomMeetingId) {
+                      setMeetingErrors((p) => ({ ...p, zoomUrl: false, zoomMeetingId: false }));
+                    }
+                  }}
+                />
               </div>
               <div>
-                <label className={labelCls}>Zoom meeting ID</label>
-                <input aria-label="Zoom ID" className={input} placeholder="e.g. 584 915 6641" value={m.zoomMeetingId} onChange={(e) => setM({ ...m, zoomMeetingId: e.target.value })} />
+                <label className={labelCls}>Zoom meeting ID *</label>
+                <input
+                  ref={meetingZoomIdRef}
+                  aria-label="Zoom ID"
+                  className={meetingErrors.zoomMeetingId ? inputError : inputNormal}
+                  placeholder="e.g. 584 915 6641"
+                  value={m.zoomMeetingId}
+                  onChange={(e) => {
+                    setM({ ...m, zoomMeetingId: e.target.value });
+                    if (meetingErrors.zoomUrl || meetingErrors.zoomMeetingId) {
+                      setMeetingErrors((p) => ({ ...p, zoomUrl: false, zoomMeetingId: false }));
+                    }
+                  }}
+                />
               </div>
               <div>
                 <label className={labelCls}>Passcode</label>
-                <input aria-label="Zoom passcode" className={input} placeholder="e.g. 120120" value={m.zoomPasscode} onChange={(e) => setM({ ...m, zoomPasscode: e.target.value })} />
+                <input
+                  aria-label="Zoom passcode"
+                  className={inputNormal}
+                  placeholder="e.g. 120120"
+                  value={m.zoomPasscode}
+                  onChange={(e) => setM({ ...m, zoomPasscode: e.target.value })}
+                />
               </div>
             </>
+          ) : (
+            <div className="sm:col-span-2 text-xs text-slate-500">
+              {t.myListings.zoomOptionalNote}
+            </div>
           )}
-          <div className="sm:col-span-2">
+          <div
+            ref={meetingMediaRef}
+            className={`sm:col-span-2 ${meetingErrors.mediaUrl ? "rounded-2xl ring-2 ring-red-200 p-1" : ""}`}
+          >
             <MediaAttachmentFields
               file={photoFile}
-              onFileChange={setPhotoFile}
+              onFileChange={(f) => {
+                setPhotoFile(f);
+                if (meetingErrors.mediaUrl) setMeetingErrors((p) => ({ ...p, mediaUrl: false }));
+              }}
               url={m.imageUrl}
-              onUrlChange={(val) => setM({ ...m, imageUrl: val })}
+              onUrlChange={(val) => {
+                setM({ ...m, imageUrl: val });
+                if (meetingErrors.mediaUrl) setMeetingErrors((p) => ({ ...p, mediaUrl: false }));
+              }}
               uploadLabel={lang === "id" ? "Unggah foto tempat (opsional)" : "Upload venue photo (optional)"}
               uploadedMedia={uploadedMedia}
               onUploadedChange={setUploadedMedia}
@@ -663,12 +1104,18 @@ export default function MyListingsPage() {
                 {meetingFeedback.text}
               </p>
             )}
-            <button className={btn} data-testid="add-meeting" disabled={isUploadingMedia}>
+            <button
+              className={btn}
+              data-testid="add-meeting"
+              disabled={isUploadingMedia || busyForm === "meeting"}
+            >
               {isUploadingMedia
                 ? lang === "id" ? "Mengunggah media..." : "Uploading media..."
-                : editingMeetingId
-                  ? lang === "id" ? "Simpan perubahan" : "Save changes"
-                  : lang === "id" ? "Terbitkan pertemuan" : "Publish meeting"}
+                : busyForm === "meeting"
+                  ? lang === "id" ? "Menyimpan..." : "Saving..."
+                  : editingMeetingId
+                    ? lang === "id" ? "Simpan perubahan" : "Save changes"
+                    : lang === "id" ? "Terbitkan pertemuan" : "Publish meeting"}
             </button>
           </div>
         </form>
@@ -753,21 +1200,45 @@ export default function MyListingsPage() {
           {editingContactId && (
             <button
               type="button"
-              onClick={() => { setEditingContactId(null); setC(EMPTY_CONTACT); }}
+              onClick={() => {
+                setEditingContactId(null);
+                setC(EMPTY_CONTACT);
+                setContactErrors({});
+                setContactFeedback(null);
+              }}
               className={pill}
             >
               {lang === "id" ? "Batal ubah" : "Cancel edit"}
             </button>
           )}
         </div>
-        <form onSubmit={saveContact} className="mt-3 grid gap-3 sm:grid-cols-2">
+        <form onSubmit={saveContact} noValidate className="mt-3 grid gap-3 sm:grid-cols-2">
           <div>
             <label className={labelCls}>{lang === "id" ? "Nama panggilan / inisial *" : "First name or alias *"}</label>
-            <input aria-label="First name" className={input} placeholder={lang === "id" ? "mis. Alex" : "e.g. Alex"} value={c.firstName} onChange={(e) => setC({ ...c, firstName: e.target.value })} required />
+            <input
+              ref={contactNameRef}
+              aria-label="First name"
+              className={contactErrors.firstName ? inputError : inputNormal}
+              placeholder={lang === "id" ? "mis. Alex" : "e.g. Alex"}
+              value={c.firstName}
+              onChange={(e) => {
+                setC({ ...c, firstName: e.target.value });
+                if (contactErrors.firstName) setContactErrors((p) => ({ ...p, firstName: false }));
+              }}
+            />
           </div>
           <div>
-            <label className={labelCls}>{lang === "id" ? "Jenis / wilayah kontak" : "Listing type / Area"}</label>
-            <select aria-label="Contact type" className={input} value={c.region} onChange={(e) => setC({ ...c, region: e.target.value })}>
+            <label className={labelCls}>{lang === "id" ? "Jenis / wilayah kontak *" : "Listing type / Area *"}</label>
+            <select
+              ref={contactRegionRef}
+              aria-label="Contact type"
+              className={contactErrors.region ? inputError : inputNormal}
+              value={c.region}
+              onChange={(e) => {
+                setC({ ...c, region: e.target.value });
+                if (contactErrors.region) setContactErrors((p) => ({ ...p, region: false }));
+              }}
+            >
               {CONTACT_REGIONS.concat(regions.filter((r) => !BUILTIN.some((b) => b.slug === r.slug))).map((r) => (
                 <option key={r.slug} value={r.slug}>{r.name}</option>
               ))}
@@ -775,15 +1246,40 @@ export default function MyListingsPage() {
           </div>
           <div>
             <label className={labelCls}>{lang === "id" ? "Nomor WhatsApp" : "WhatsApp phone"}</label>
-            <input aria-label="Phone" className={input} placeholder="e.g. +62..." value={c.phone} onChange={(e) => setC({ ...c, phone: e.target.value })} />
+            <input
+              ref={contactPhoneRef}
+              aria-label="Phone"
+              className={contactErrors.phone ? inputError : inputNormal}
+              placeholder="e.g. +62 812 3456 7890"
+              value={c.phone}
+              onChange={(e) => {
+                setC({ ...c, phone: e.target.value });
+                if (contactErrors.phone || contactErrors.email) {
+                  setContactErrors((p) => ({ ...p, phone: false, email: false }));
+                }
+              }}
+            />
           </div>
           <div>
-            <label className={labelCls}>Email (optional)</label>
-            <input aria-label="Email" type="email" className={input} placeholder="e.g. name@example.com" value={c.email} onChange={(e) => setC({ ...c, email: e.target.value })} />
+            <label className={labelCls}>Email (optional if phone given)</label>
+            <input
+              ref={contactEmailRef}
+              aria-label="Email"
+              type="email"
+              className={contactErrors.email ? inputError : inputNormal}
+              placeholder="e.g. name@example.com"
+              value={c.email}
+              onChange={(e) => {
+                setC({ ...c, email: e.target.value });
+                if (contactErrors.phone || contactErrors.email) {
+                  setContactErrors((p) => ({ ...p, phone: false, email: false }));
+                }
+              }}
+            />
           </div>
           <div>
             <label className={labelCls}>{lang === "id" ? "Siapa yang dapat menghubungi" : "Who can contact"}</label>
-            <select aria-label="Audience" className={input} value={c.audience} onChange={(e) => setC({ ...c, audience: e.target.value })}>
+            <select aria-label="Audience" className={inputNormal} value={c.audience} onChange={(e) => setC({ ...c, audience: e.target.value })}>
               <option value="GENERAL">{lang === "id" ? "Umum" : "Everyone"}</option>
               <option value="MEN">{lang === "id" ? "Pria" : "Men"}</option>
               <option value="WOMEN">{lang === "id" ? "Wanita" : "Women"}</option>
@@ -791,7 +1287,7 @@ export default function MyListingsPage() {
           </div>
           <div>
             <label className={labelCls}>{lang === "id" ? "Bendera negara (opsional)" : "Country flag (optional)"}</label>
-            <select aria-label="Country" className={input} value={c.countryCode} onChange={(e) => setC({ ...c, countryCode: e.target.value })}>
+            <select aria-label="Country" className={inputNormal} value={c.countryCode} onChange={(e) => setC({ ...c, countryCode: e.target.value })}>
               <option value="">{lang === "id" ? "Pilih negara" : "Select a country"}</option>
               {COUNTRY_OPTIONS.map((opt) => (
                 <option key={opt.code} value={opt.code}>
@@ -811,17 +1307,23 @@ export default function MyListingsPage() {
           </div>
           <div>
             <label className={labelCls}>{lang === "id" ? "Kota / wilayah (opsional)" : "City / area (optional)"}</label>
-            <input aria-label="Contact location" className={input} placeholder={lang === "id" ? "Kota / lokasi (mis. Sumbawa, Kemang)" : "e.g. Sumbawa, Kemang"} value={c.locationName} onChange={(e) => setC({ ...c, locationName: e.target.value })} />
+            <input aria-label="Contact location" className={inputNormal} placeholder={lang === "id" ? "Kota / lokasi (mis. Sumbawa, Kemang)" : "e.g. Sumbawa, Kemang"} value={c.locationName} onChange={(e) => setC({ ...c, locationName: e.target.value })} />
           </div>
           <div>
             <label className={labelCls}>{lang === "id" ? "Catatan singkat (opsional)" : "Short notes (optional)"}</label>
-            <input aria-label="Notes" className={input} placeholder={lang === "id" ? "mis. Hubungi setelah jam 6 sore" : "e.g. Call after 6 PM or text first"} value={c.notes} onChange={(e) => setC({ ...c, notes: e.target.value })} />
+            <input aria-label="Notes" className={inputNormal} placeholder={lang === "id" ? "mis. Hubungi setelah jam 6 sore" : "e.g. Call after 6 PM or text first"} value={c.notes} onChange={(e) => setC({ ...c, notes: e.target.value })} />
           </div>
-          <div className="sm:col-span-2">
+          <div
+            ref={contactMapRef}
+            className={`sm:col-span-2 ${contactErrors.location ? "rounded-2xl ring-2 ring-red-200 p-1" : ""}`}
+          >
             <MapPinPicker
               lat={c.lat}
               lng={c.lng}
-              onChange={(lat, lng) => setC({ ...c, lat, lng })}
+              onChange={(lat, lng) => {
+                setC({ ...c, lat, lng });
+                if (contactErrors.location) setContactErrors((p) => ({ ...p, location: false }));
+              }}
               label={lang === "id" ? "Pin Lokasi Google Maps Kontak (opsional)" : "Contact Google Maps Pin (optional)"}
             />
           </div>
@@ -864,10 +1366,12 @@ export default function MyListingsPage() {
                 {contactFeedback.text}
               </p>
             )}
-            <button className={btn} data-testid="add-contact">
-              {editingContactId
-                ? lang === "id" ? "Simpan kontak" : "Save contact"
-                : lang === "id" ? "Terbitkan kontak" : "Publish contact"}
+            <button className={btn} data-testid="add-contact" disabled={busyForm === "contact"}>
+              {busyForm === "contact"
+                ? lang === "id" ? "Menyimpan..." : "Saving..."
+                : editingContactId
+                  ? lang === "id" ? "Simpan kontak" : "Save contact"
+                  : lang === "id" ? "Terbitkan kontak" : "Publish contact"}
             </button>
           </div>
         </form>

@@ -196,6 +196,35 @@ export interface CommunityDict {
     itemSharedFellowship: string;
     saveAlbumError: string;
   };
+  myListings: {
+    zoomRequiredHelper: string;
+    zoomOptionalNote: string;
+    zoomLinkRequiredHybrid: string;
+    zoomLinkRequiredZoom: string;
+    zoomLinkInvalid: string;
+    zoomIdInvalid: string;
+    meetingTitleRequired: string;
+    meetingTitleTooLong: string;
+    meetingCityRequired: string;
+    meetingFormatInvalid: string;
+    meetingAccessInvalid: string;
+    meetingDayInvalid: string;
+    meetingTimeInvalid: string;
+    inPersonLocationRequired: string;
+    coordinatesInvalid: string;
+    mediaUrlInvalid: string;
+    hometownMinLength: string;
+    contactNameRequired: string;
+    contactRegionRequired: string;
+    contactPhoneOrEmailRequired: string;
+    contactPhoneInvalid: string;
+    contactEmailInvalid: string;
+    unexpectedServerError: string;
+    meetingPublished: string;
+    meetingUpdated: string;
+    contactPublished: string;
+    contactUpdated: string;
+  };
 }
 
 const EN: CommunityDict = {
@@ -396,6 +425,57 @@ const EN: CommunityDict = {
     itemSharedFellowship: "Shared with fellowship",
     saveAlbumError: "Failed to save album changes.",
   },
+  myListings: {
+    zoomRequiredHelper:
+      "Required for Zoom & Hybrid meetings — enter either a Zoom link or a Zoom meeting ID.",
+    zoomOptionalNote: "Zoom details are not needed for In person meetings.",
+    zoomLinkRequiredHybrid:
+      "To publish a Hybrid meeting, please enter either a Zoom link or a Zoom meeting ID (or change Format to In person).",
+    zoomLinkRequiredZoom:
+      "To publish a Zoom meeting, please enter either a Zoom link or a Zoom meeting ID (or change Format to In person).",
+    zoomLinkInvalid:
+      "Please enter a valid Zoom link starting with https:// (for example, https://us02web.zoom.us/j/5849156641), or clear it and enter a Zoom meeting ID instead.",
+    zoomIdInvalid:
+      "Zoom meeting ID should contain 9 to 13 digits (for example, 584 915 6641).",
+    meetingTitleRequired:
+      "Please enter a meeting name (for example, \"Kemang Evening\").",
+    meetingTitleTooLong:
+      "Meeting name must be 120 characters or fewer. Please shorten it slightly.",
+    meetingCityRequired:
+      "Please select a City / area from the dropdown (or add your hometown above first).",
+    meetingFormatInvalid:
+      "Please choose a valid Format: Zoom, In person, or Hybrid.",
+    meetingAccessInvalid:
+      "Please choose Open or Closed for Access type.",
+    meetingDayInvalid:
+      "Please choose a valid day of the week (Sunday through Saturday).",
+    meetingTimeInvalid:
+      "Please enter a valid meeting start time in 24-hour HH:MM format (for example, 20:00).",
+    inPersonLocationRequired:
+      "For an In person or Hybrid meeting, please enter a Venue, an Address, or drop a Google Maps pin so attendees know where to meet.",
+    coordinatesInvalid:
+      "Please provide both valid Latitude (-90 to 90) and Longitude (-180 to 180) coordinates, or clear both.",
+    mediaUrlInvalid:
+      "Please enter a valid http:// or https:// media URL, or upload an image/video file.",
+    hometownMinLength:
+      "Please enter a hometown name with at least 2 letters (for example, \"Bandung\" or \"Canggu, Bali\").",
+    contactNameRequired:
+      "Please enter a first name or alias (for example, \"Alex\").",
+    contactRegionRequired:
+      "Please choose a listing type or area from the dropdown.",
+    contactPhoneOrEmailRequired:
+      "Please enter at least a WhatsApp phone number or an email address so visitors can reach this contact.",
+    contactPhoneInvalid:
+      "Please enter a valid phone number with 7 to 20 digits (for example, +62 812 3456 7890).",
+    contactEmailInvalid:
+      "Please enter a valid email address (for example, name@example.com).",
+    unexpectedServerError:
+      "We could not reach the server or received an unexpected response. Please check your internet connection and try again.",
+    meetingPublished: "Meeting published.",
+    meetingUpdated: "Meeting updated.",
+    contactPublished: "Contact published.",
+    contactUpdated: "Contact updated.",
+  },
 };
 
 const ID: CommunityDict = {
@@ -595,6 +675,57 @@ const ID: CommunityDict = {
     itemPrivate: "Privat — hanya terlihat oleh Anda",
     itemSharedFellowship: "Dibagikan ke persekutuan",
     saveAlbumError: "Gagal menyimpan perubahan album.",
+  },
+  myListings: {
+    zoomRequiredHelper:
+      "Wajib untuk pertemuan Zoom & Hybrid — masukkan tautan Zoom atau ID rapat Zoom.",
+    zoomOptionalNote: "Detail Zoom tidak diperlukan untuk pertemuan Tatap muka.",
+    zoomLinkRequiredHybrid:
+      "Untuk menerbitkan pertemuan Hybrid, masukkan tautan Zoom atau ID rapat Zoom (atau ubah Format ke Tatap muka).",
+    zoomLinkRequiredZoom:
+      "Untuk menerbitkan pertemuan Zoom, masukkan tautan Zoom atau ID rapat Zoom (atau ubah Format ke Tatap muka).",
+    zoomLinkInvalid:
+      "Masukkan tautan Zoom yang valid dimulai dengan https:// (misalnya https://us02web.zoom.us/j/5849156641), atau kosongkan dan masukkan ID rapat Zoom.",
+    zoomIdInvalid:
+      "ID rapat Zoom harus berisi 9 hingga 13 digit angka (misalnya 584 915 6641).",
+    meetingTitleRequired:
+      "Masukkan nama pertemuan (misalnya \"Kemang Evening\").",
+    meetingTitleTooLong:
+      "Nama pertemuan maksimal 120 karakter. Mohon persingkat sedikit.",
+    meetingCityRequired:
+      "Pilih Kota / wilayah dari daftar (atau tambahkan kota asal Anda di atas terlebih dahulu).",
+    meetingFormatInvalid:
+      "Pilih Format yang valid: Zoom, Tatap muka, atau Hybrid.",
+    meetingAccessInvalid:
+      "Pilih Terbuka (Open) atau Tertutup (Closed) untuk tipe akses.",
+    meetingDayInvalid:
+      "Pilih hari pertemuan yang valid (Minggu hingga Sabtu).",
+    meetingTimeInvalid:
+      "Masukkan waktu mulai pertemuan yang valid dalam format 24 jam JJ:MM (misalnya 20:00).",
+    inPersonLocationRequired:
+      "Untuk pertemuan Tatap muka atau Hybrid, masukkan Nama tempat, Alamat, atau pasang pin Google Maps agar peserta tahu lokasinya.",
+    coordinatesInvalid:
+      "Masukkan koordinat Latitude (-90 s.d. 90) dan Longitude (-180 s.d. 180) yang valid, atau kosongkan keduanya.",
+    mediaUrlInvalid:
+      "Masukkan URL media http:// atau https:// yang valid, atau unggah file foto/video.",
+    hometownMinLength:
+      "Masukkan nama kota asal minimal 2 huruf (misalnya \"Bandung\" atau \"Canggu, Bali\").",
+    contactNameRequired:
+      "Masukkan nama panggilan atau inisial (misalnya \"Alex\").",
+    contactRegionRequired:
+      "Pilih jenis atau wilayah kontak dari daftar.",
+    contactPhoneOrEmailRequired:
+      "Masukkan minimal satu nomor WhatsApp atau alamat email agar pengunjung dapat menghubungi kontak ini.",
+    contactPhoneInvalid:
+      "Masukkan nomor telepon/WhatsApp yang valid berisi 7–20 digit angka (misalnya +62 812 3456 7890).",
+    contactEmailInvalid:
+      "Masukkan alamat email yang valid (misalnya nama@contoh.com).",
+    unexpectedServerError:
+      "Tidak dapat terhubung ke server atau respons tidak terduga. Periksa koneksi internet Anda lalu coba lagi.",
+    meetingPublished: "Pertemuan diterbitkan.",
+    meetingUpdated: "Pertemuan diperbarui.",
+    contactPublished: "Kontak diterbitkan.",
+    contactUpdated: "Kontak diperbarui.",
   },
 };
 

@@ -25,6 +25,11 @@ import {
   extractZoomMeetingDigits,
   normalizeZoomJoinUrl,
 } from "../src/lib/zoom";
+import {
+  validateContactInput,
+  validateMeetingInput,
+  validateRegionName,
+} from "../src/lib/listing-validation";
 
 function makeUser(overrides: Partial<User> = {}): User {
   return {
@@ -281,5 +286,139 @@ describe("Zoom Join Link Normalization & Multi-Browser Helpers", () => {
     expect(
       buildZoomAppDeepLink("https://us02web.zoom.us/j/83426513716", "834-265-13716", "324871")
     ).toBe("zoommtg://zoom.us/join?confno=83426513716&pwd=324871");
+  });
+});
+
+describe("Listing Validation (Meetings, Contacts, Hometowns)", () => {
+  it("requires Zoom link or ID for Hybrid and Zoom meetings with actionable guidance", () => {
+    const hybridMissing = validateMeetingInput({
+      title: "Kemang Evening",
+      city: "paranagua",
+      dayOfWeek: 1,
+      time24: "09:00",
+      format: "HYBRID",
+      accessType: "OPEN",
+      lat: -6.27887,
+      lng: 106.750129,
+    });
+    expect(hybridMissing).toEqual({
+      field: "zoomUrl",
+      error:
+        "To publish a Hybrid meeting, please enter either a Zoom link or a Zoom meeting ID (or change Format to In person).",
+    });
+
+    const zoomMissingId = validateMeetingInput(
+      {
+        title: "Zoom Morning",
+        city: "jakarta",
+        dayOfWeek: 2,
+        time24: "08:00",
+        format: "ZOOM",
+        accessType: "OPEN",
+      },
+      "id"
+    );
+    expect(zoomMissingId?.field).toBe("zoomUrl");
+    expect(zoomMissingId?.error).toContain("tautan Zoom");
+  });
+
+  it("rejects unsupported accessType values and accepts valid Hybrid or In-person meetings", () => {
+    const badAccess = validateMeetingInput({
+      title: "Kemang Evening",
+      city: "paranagua",
+      dayOfWeek: 1,
+      time24: "09:00",
+      format: "HYBRID",
+      accessType: "BEGINNERS",
+      lat: -6.27887,
+      lng: 106.750129,
+      zoomMeetingId: "584 915 6641",
+    });
+    expect(badAccess?.field).toBe("accessType");
+
+    expect(
+      validateMeetingInput({
+        title: "Kemang Evening",
+        city: "paranagua",
+        dayOfWeek: 1,
+        time24: "09:00",
+        format: "HYBRID",
+        accessType: "OPEN",
+        lat: -6.27887,
+        lng: 106.750129,
+        zoomMeetingId: "584 915 6641",
+        mediaUrl: "/api/media/abc",
+      })
+    ).toBeNull();
+
+    expect(
+      validateMeetingInput({
+        title: "Paranagua In Person",
+        city: "paranagua",
+        dayOfWeek: 1,
+        time24: "09:00",
+        format: "IN_PERSON",
+        accessType: "OPEN",
+        lat: -6.27887,
+        lng: 106.750129,
+      })
+    ).toBeNull();
+  });
+
+  it("validates In-person venue/pin, Zoom link/ID formats, coordinates, contacts, and hometowns", () => {
+    expect(
+      validateMeetingInput({
+        title: "No Location",
+        city: "jakarta",
+        dayOfWeek: 0,
+        time24: "20:00",
+        format: "IN_PERSON",
+        accessType: "OPEN",
+      })?.field
+    ).toBe("venueName");
+
+    expect(
+      validateMeetingInput({
+        title: "Bad Zoom URL",
+        city: "jakarta",
+        dayOfWeek: 0,
+        time24: "20:00",
+        format: "ZOOM",
+        zoomUrl: "javascript:alert(1)",
+      })?.field
+    ).toBe("zoomUrl");
+
+    expect(
+      validateMeetingInput({
+        title: "Bad Zoom ID",
+        city: "jakarta",
+        dayOfWeek: 0,
+        time24: "20:00",
+        format: "ZOOM",
+        zoomMeetingId: "123",
+      })?.field
+    ).toBe("zoomMeetingId");
+
+    expect(
+      validateContactInput({ firstName: "Alex", region: "loners", phone: "", email: "" })?.field
+    ).toBe("phone");
+    expect(
+      validateContactInput({ firstName: "Alex", region: "loners", phone: "123", email: "" })?.field
+    ).toBe("phone");
+    expect(
+      validateContactInput({ firstName: "Alex", region: "loners", phone: "", email: "not-email" })
+        ?.field
+    ).toBe("email");
+    expect(
+      validateContactInput({
+        firstName: "Alex",
+        region: "loners",
+        phone: "+62 812 3456 7890",
+        email: "alex@example.com",
+      })
+    ).toBeNull();
+
+    expect(validateRegionName("A")?.field).toBe("newRegion");
+    expect(validateRegionName("Paranagua")).toBeNull();
   });
 });

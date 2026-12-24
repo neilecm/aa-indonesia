@@ -111,14 +111,17 @@ export function resolveMediaAttachments(input: {
       : null;
   const uploadedVideo = input.videoUrl?.startsWith("/api/media/") ? input.videoUrl : null;
 
-  const classified = classifyMediaUrl(input.youtubeUrl);
+  const classified = classifyMediaUrl(
+    input.youtubeUrl || input.imageUrl || input.videoUrl
+  );
 
   // When an uploaded file is present, prioritize it and ignore any conflicting/invalid URL text.
   if (uploadedImage || uploadedVideo) {
+    const extraEmbed = input.youtubeUrl ? classifyMediaUrl(input.youtubeUrl) : null;
     return {
       imageUrl: uploadedImage,
       videoUrl: uploadedVideo,
-      youtubeUrl: classified.error ? null : classified.youtubeUrl,
+      youtubeUrl: extraEmbed && !extraEmbed.error ? extraEmbed.youtubeUrl : null,
     };
   }
 

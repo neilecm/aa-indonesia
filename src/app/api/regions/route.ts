@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getApprovedUser } from "@/lib/auth";
 import { slugifyRegion } from "@/lib/regions";
+import { LOCALE_COOKIE, type AppLocale } from "@/lib/community-i18n";
+import { validateRegionName } from "@/lib/listing-validation";
 
 const BUILTIN = ["jakarta", "tangerang", "surabaya", "jakarta-alanon", "bali-alanon"];
 
@@ -36,21 +38,48 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const user = await getApprovedUser();
-  if (!user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
-  const body = (await req.json()) as { name?: string };
-  const name = (body.name ?? "").trim().slice(0, 60);
-  const slug = slugifyRegion(name);
-  if (name.length < 2 || !slug) {
-    return NextResponse.json({ error: "Please enter a valid hometown name." }, { status: 400 });
+  if (!user) return NextResponse.json({ error: "Please sign in with an approved account." }, { status: 401 });
+
+  const locale: AppLocale = req.cookies.get(LOCALE_COOKIE)?.value === "id" ? "id" : "en";
+
+  let body: { name?: string };
+  try {
+    body = (await req.json()) as { name?: string };
+  } catch {
+    return NextResponse.json(
+      { error: "Invalid request data. Please enter a hometown name and try again.", field: "newRegion" },
+      { status: 400 }
+    );
   }
-  const recent = await prisma.region.count({
-    where: { createdById: user.id, createdAt: { gte: new Date(Date.now() - 86400000) } },
-  });
-  if (recent >= 5) {
-    return NextResponse.json({ error: "Daily limit reached." }, { status: 429 });
+
+  try {
+    const issue = validateRegionName(body.name, locale);
+    if (issue) {
+      return NextResponse.json({ error: issue.error, field: issue.field }, { status: 400 });
+    }
+
+    const name = (body.name ?? "").trim().slice(0, 60);
+    const slug = slugifyRegion(name);
+
+    const recent = await prisma.region.count({
+      where: { createdById: user.id, createdAt: { gte: new Date(Date.now() - 86400000) } },
+    });
+    if (recent >= 5) {
+      return NextResponse.json(
+        { error: "Daily limit of 5 new hometowns reached. You can still select existing hometowns below.", field: "newRegion" },
+        { status: 429 }
+      );
+    }
+
+    const existing = await prisma.region.findUnique({ where: { slug } });
+    if (existing) return NextResponse.json({ region: existing, existed: true });
+    const region = await prisma.region.create({ data: { slug, name, createdById: user.id } });
+    return NextResponse.json({ region }, { status: 201 });
+  } catch (err) {
+    console.error("[POST /api/regions] Unexpected error:", err);
+    return NextResponse.json(
+      { error: "Server error while saving hometown. Please try again in a moment." },
+      { status: 500 }
+    );
   }
-  const existing = await prisma.region.findUnique({ where: { slug } });
-  if (existing) return NextResponse.json({ region: existing, existed: true });
-  const region = await prisma.region.create({ data: { slug, name, createdById: user.id } });
-  return NextResponse.json({ region }, { status: 201 });
 }

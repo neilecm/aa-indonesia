@@ -5,6 +5,13 @@ import { buildWhatsAppShareUrl, formatMeetingWhatsAppText } from "@/lib/whatsapp
 import { resolveMediaAttachments } from "@/lib/media";
 import { normalizeZoomJoinUrl } from "@/lib/zoom";
 import { publicListingWhere } from "@/lib/listings";
+import { LOCALE_COOKIE } from "@/lib/community-i18n";
+import {
+  validateCoordinates,
+  validateMeetingInput,
+  type AccessTypeValue,
+  type MeetingFormatValue,
+} from "@/lib/listing-validation";
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
@@ -45,89 +52,126 @@ export async function POST(req: NextRequest) {
       where: { ownerId: actor.id, createdAt: { gte: new Date(Date.now() - 86400000) } },
     });
     if (recent >= 5) {
-      return NextResponse.json({ error: "Daily limit of 5 new meetings reached." }, { status: 429 });
+      return NextResponse.json(
+        { error: "You have reached the daily limit of 5 new meetings. Please try again tomorrow." },
+        { status: 429 }
+      );
     }
   }
 
+  const locale = req.cookies.get(LOCALE_COOKIE)?.value === "id" ? "id" : "en";
+
+  let body: Record<string, unknown>;
   try {
-    const body = (await req.json()) as {
-      title?: string;
-      titleId?: string;
-      city?: string;
-      dayOfWeek?: number;
-      time24?: string;
-      timezone?: string;
-      format?: "ZOOM" | "IN_PERSON" | "HYBRID";
-      accessType?: "OPEN" | "CLOSED";
-      venueName?: string;
-      address?: string;
-      entryNotes?: string;
-      entryNotesId?: string;
-      lat?: number | null;
-      lng?: number | null;
-      zoomUrl?: string;
-      zoomMeetingId?: string;
-      zoomPasscode?: string;
-      contactNote?: string;
-      imageUrl?: string;
-      videoUrl?: string;
-      youtubeUrl?: string;
-    };
+    body = (await req.json()) as Record<string, unknown>;
+  } catch {
+    return NextResponse.json(
+      { error: "Invalid request data. Please refresh the page and submit the form again." },
+      { status: 400 }
+    );
+  }
 
-    if (!body.title || !body.city || body.dayOfWeek == null || !body.time24 || !body.format) {
-      return NextResponse.json(
-        { error: "Missing required meeting fields (title, city, dayOfWeek, time24, format)." },
-        { status: 400 }
-      );
-    }
+  const hasUploadedMedia =
+    (typeof body.imageUrl === "string" && body.imageUrl.startsWith("/api/media/")) ||
+    (typeof body.videoUrl === "string" && body.videoUrl.startsWith("/api/media/"));
 
-    const resolved = resolveMediaAttachments(body);
-    if (resolved.error) {
-      return NextResponse.json({ error: resolved.error }, { status: 400 });
-    }
+  const issue = validateMeetingInput(
+    {
+      title: body.title,
+      city: body.city,
+      dayOfWeek: body.dayOfWeek,
+      time24: body.time24,
+      format: body.format,
+      accessType: body.accessType,
+      venueName: body.venueName,
+      address: body.address,
+      lat: body.lat,
+      lng: body.lng,
+      zoomUrl: body.zoomUrl,
+      zoomMeetingId: body.zoomMeetingId,
+      mediaUrl: hasUploadedMedia ? undefined : body.youtubeUrl ?? body.imageUrl ?? body.videoUrl,
+    },
+    locale
+  );
+  if (issue) {
+    return NextResponse.json({ error: issue.error, field: issue.field }, { status: 400 });
+  }
 
-    const normCity = body.city.trim().toLowerCase();
-    const normDay = Number(body.dayOfWeek);
-    const normTime = body.time24.trim();
+  const resolved = resolveMediaAttachments({
+    imageUrl: typeof body.imageUrl === "string" ? body.imageUrl : undefined,
+    videoUrl: typeof body.videoUrl === "string" ? body.videoUrl : undefined,
+    youtubeUrl: typeof body.youtubeUrl === "string" ? body.youtubeUrl : undefined,
+  });
+  if (resolved.error) {
+    return NextResponse.json({ error: resolved.error, field: "mediaUrl" }, { status: 400 });
+  }
+
+  const title = String(body.title).trim();
+  const titleId = typeof body.titleId === "string" && body.titleId.trim() ? body.titleId.trim() : title;
+  const normCity = String(body.city).trim().toLowerCase();
+  const normDay = Number(body.dayOfWeek);
+  const normTime = String(body.time24).trim();
+  const format = String(body.format).trim() as MeetingFormatValue;
+  const accessType = (
+    body.accessType === undefined || body.accessType === null || body.accessType === ""
+      ? "OPEN"
+      : String(body.accessType).trim()
+  ) as AccessTypeValue;
+  const venueName = typeof body.venueName === "string" ? body.venueName.trim() || null : null;
+  const address = typeof body.address === "string" ? body.address.trim() || null : null;
+  const entryNotes = typeof body.entryNotes === "string" ? body.entryNotes.trim() || null : null;
+  const entryNotesId =
+    typeof body.entryNotesId === "string" ? body.entryNotesId.trim() || null : null;
+  const contactNote = typeof body.contactNote === "string" ? body.contactNote.trim() || null : null;
+  const zoomUrlRaw = typeof body.zoomUrl === "string" ? body.zoomUrl : null;
+  const zoomMeetingId =
+    typeof body.zoomMeetingId === "string" ? body.zoomMeetingId.trim() || null : null;
+  const zoomPasscode =
+    typeof body.zoomPasscode === "string" ? body.zoomPasscode.trim() || null : null;
+  const coords = validateCoordinates(body.lat, body.lng);
+
+  try {
     const sameSlot = await prisma.meeting.findMany({
       where: { isActive: true, city: normCity, dayOfWeek: normDay, time24: normTime },
     });
-    const normTitle = body.title.trim().toLowerCase();
-    const normVenue = body.venueName?.trim().toLowerCase();
-    const normZoomId = body.zoomMeetingId?.trim();
+    const normTitle = title.toLowerCase();
+    const normVenue = venueName?.toLowerCase();
     const dup = sameSlot.find(
       (x) =>
         x.title.toLowerCase() === normTitle ||
         (normVenue && x.venueName?.toLowerCase() === normVenue) ||
-        (normZoomId && x.zoomMeetingId === normZoomId)
+        (zoomMeetingId && x.zoomMeetingId === zoomMeetingId)
     );
     if (dup) {
       return NextResponse.json(
-        { error: `A similar meeting ("${dup.title}") already exists at that day and time.` },
+        {
+          error: `A similar meeting ("${dup.title}") already exists in this city at the same day and time. Edit the existing listing or change the name, time, or venue.`,
+          field: "title",
+        },
         { status: 409 }
       );
     }
 
     const meeting = await prisma.meeting.create({
       data: {
-        title: body.title.trim(),
-        titleId: (body.titleId || body.title).trim(),
+        title,
+        titleId,
         city: normCity,
         dayOfWeek: normDay,
-        time24: body.time24.trim(),
-        timezone: body.timezone || "Asia/Jakarta",
-        format: body.format,
-        accessType: body.accessType || "OPEN",
-        venueName: body.venueName?.trim() || null,
-        address: body.address?.trim() || null,
-        entryNotes: body.entryNotes?.trim() || null,
-        entryNotesId: body.entryNotesId?.trim() || null,
-        lat: body.lat ?? null,
-        lng: body.lng ?? null,
-        zoomUrl: normalizeZoomJoinUrl(body.zoomUrl, body.zoomMeetingId),
-        zoomMeetingId: body.zoomMeetingId?.trim() || null,
-        zoomPasscode: body.zoomPasscode?.trim() || null,
-        contactNote: body.contactNote?.trim() || null,
+        time24: normTime,
+        timezone: typeof body.timezone === "string" && body.timezone.trim() ? body.timezone.trim() : "Asia/Jakarta",
+        format,
+        accessType,
+        venueName,
+        address,
+        entryNotes,
+        entryNotesId,
+        lat: coords.lat,
+        lng: coords.lng,
+        zoomUrl: normalizeZoomJoinUrl(zoomUrlRaw, zoomMeetingId),
+        zoomMeetingId,
+        zoomPasscode,
+        contactNote,
         imageUrl: resolved.imageUrl,
         videoUrl: resolved.videoUrl,
         youtubeUrl: resolved.youtubeUrl,
@@ -154,7 +198,11 @@ export async function POST(req: NextRequest) {
       },
       { status: 201 }
     );
-  } catch {
-    return NextResponse.json({ error: "Failed to create meeting." }, { status: 500 });
+  } catch (err) {
+    console.error("[POST /api/meetings]", err);
+    return NextResponse.json(
+      { error: "Unable to save this meeting right now due to a server database error. Please try again in a moment." },
+      { status: 500 }
+    );
   }
 }

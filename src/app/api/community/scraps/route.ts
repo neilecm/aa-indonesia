@@ -18,6 +18,7 @@ export async function POST(req: NextRequest) {
       youtubeUrl?: string;
       imageUrl?: string;
       videoUrl?: string;
+      isPublic?: boolean;
       taggedUserIds?: string[];
     };
 
@@ -43,6 +44,7 @@ export async function POST(req: NextRequest) {
         youtubeUrl: resolved.youtubeUrl,
         imageUrl: resolved.imageUrl,
         videoUrl: resolved.videoUrl,
+        isPublic: body.isPublic === true,
       },
       include: {
         author: { select: { id: true, displayName: true } },

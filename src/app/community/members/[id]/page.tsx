@@ -46,15 +46,16 @@ export default async function MemberProfilePage({
     }),
   ]);
 
-  const { canViewerSeeTaggedMedia } = await import("@/lib/tags");
+  const { canViewerSeeScrap } = await import("@/lib/tags");
   const scrapTags = await prisma.mediaTag.findMany({
     where: { targetType: "SCRAP", targetId: { in: rawScraps.map((s) => s.id) } },
   });
   const scraps = rawScraps.filter((s) =>
-    canViewerSeeTaggedMedia(
+    canViewerSeeScrap(
+      s,
       scrapTags.filter((t) => t.targetId === s.id),
       viewer.id,
-      s.authorId
+      isPrivilegedRole(viewer.role)
     )
   );
 

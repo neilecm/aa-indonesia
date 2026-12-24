@@ -44,6 +44,39 @@ export function canViewerSeeAlbumMedia(
   return tags.some((t) => t.taggedUserId === viewerId || t.taggedById === viewerId);
 }
 
+/**
+ * Visibility for Scrapbook posts and attached media:
+ * - Author, wall recipient, and ADMIN/SECRETARY can always view.
+ * - If tags exist and any tag is PENDING/REJECTED, only author, recipient, privileged, or tagged/tagger can view.
+ * - If isPublic === true (and no pending/rejected tags block it), all approved members can view.
+ * - If isPublic === false, only visible to other approved members if tagged and all tags are APPROVED.
+ */
+export function canViewerSeeScrap(
+  scrap: { authorId: string; recipientId: string; isPublic: boolean },
+  tags: Pick<SimpleMediaTag, "taggedUserId" | "taggedById" | "status">[],
+  viewerId: string,
+  viewerIsPrivileged = false
+): boolean {
+  if (
+    viewerId === scrap.authorId ||
+    viewerId === scrap.recipientId ||
+    viewerIsPrivileged
+  ) {
+    return true;
+  }
+
+  const hasTags = Boolean(tags && tags.length > 0);
+  if (hasTags) {
+    const allApproved = tags.every((t) => t.status === "APPROVED");
+    if (!allApproved) {
+      return tags.some((t) => t.taggedUserId === viewerId || t.taggedById === viewerId);
+    }
+    return true;
+  }
+
+  return scrap.isPublic;
+}
+
 export async function createMediaTagsForUpload(input: {
   targetType: "ALBUM_PHOTO" | "SCRAP" | "TOPIC";
   targetId: string;

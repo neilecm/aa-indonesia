@@ -379,6 +379,7 @@ model Scrap {
   imageUrl    String?
   videoUrl    String?
   youtubeUrl  String?
+  isPublic    Boolean  @default(false)
   hidden      Boolean  @default(false)
   createdAt   DateTime @default(now())
 }

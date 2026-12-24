@@ -22,6 +22,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     videoUrl?: string | null;
     youtubeUrl?: string | null;
     removeMedia?: boolean;
+    isPublic?: boolean;
   };
   try {
     body = (await req.json()) as typeof body;
@@ -30,6 +31,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   }
 
   const nextBody = typeof body.body === "string" ? body.body.trim() : scrap.body;
+  const nextIsPublic = typeof body.isPublic === "boolean" ? body.isPublic : scrap.isPublic;
   const hasMediaChange =
     body.removeMedia === true ||
     body.imageUrl !== undefined ||
@@ -73,6 +75,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
         imageUrl: nextMedia.imageUrl,
         videoUrl: nextMedia.videoUrl,
         youtubeUrl: nextMedia.youtubeUrl,
+        isPublic: nextIsPublic,
       },
       include: {
         author: { select: { id: true, displayName: true } },

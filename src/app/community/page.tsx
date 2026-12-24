@@ -9,7 +9,7 @@ import { GratitudeActionsClient } from "@/components/GratitudeActionsClient";
 import { MediaRenderer } from "@/components/MediaRenderer";
 import { MemberAvatar } from "@/components/MemberAvatar";
 import { TagApprovalsClient } from "@/components/TagApprovalsClient";
-import { canViewerSeeTaggedMedia } from "@/lib/tags";
+import { canViewerSeeScrap } from "@/lib/tags";
 import { JoinZoomButton } from "@/components/JoinZoomButton";
 import { formatDay, formatTime12h, formatTimezoneLabel, minutesUntilMeeting } from "@/lib/i18n";
 import { getCommunityDict } from "@/lib/community-i18n";
@@ -99,10 +99,11 @@ export default async function CommunityHomePage() {
     where: { targetType: "SCRAP", targetId: { in: rawScraps.map((s) => s.id) } },
   });
   const scraps = rawScraps.filter((s) =>
-    canViewerSeeTaggedMedia(
+    canViewerSeeScrap(
+      s,
       scrapTags.filter((t) => t.targetId === s.id),
       user.id,
-      s.authorId
+      isPrivilegedRole(user.role)
     )
   );
 

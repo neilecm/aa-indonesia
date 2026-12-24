@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getApprovedUser } from "@/lib/auth";
+import { getApprovedUser, isPrivilegedRole } from "@/lib/auth";
 import { kademliaReadMedia } from "@/lib/kademlia";
 import { prisma } from "@/lib/prisma";
-import { canViewerSeeAlbumMedia, canViewerSeeTaggedMedia } from "@/lib/tags";
+import { canViewerSeeAlbumMedia, canViewerSeeScrap, canViewerSeeTaggedMedia } from "@/lib/tags";
 
 export async function GET(
   req: NextRequest,
@@ -13,7 +13,7 @@ export async function GET(
   const viewer = await getApprovedUser();
 
   if (!viewer) {
-    const [publicMeeting, albumOrTag] = await Promise.all([
+    const [publicMeeting, albumOrTag, scrapMedia] = await Promise.all([
       prisma.meeting.findFirst({
         where: {
           isActive: true,
@@ -26,9 +26,13 @@ export async function GET(
         where: { OR: [{ imageUrl: mediaUrl }, { videoUrl: mediaUrl }] },
         select: { id: true },
       }),
+      prisma.scrap.findFirst({
+        where: { OR: [{ imageUrl: mediaUrl }, { videoUrl: mediaUrl }] },
+        select: { id: true },
+      }),
     ]);
 
-    if (!publicMeeting || albumOrTag) {
+    if (!publicMeeting || albumOrTag || scrapMedia) {
       return NextResponse.json(
         { error: "Registered member authentication required to view media." },
         { status: 401 }
@@ -60,16 +64,34 @@ export async function GET(
       );
     }
   } else {
-    // 2. For non-album media (e.g. Scrapbook/Topic), enforce tagged-member consent if tags exist
-    const tags = await prisma.mediaTag.findMany({
-      where: { mediaUrl },
-      select: { taggedUserId: true, taggedById: true, status: true },
+    // 2. Check if this media belongs to a Scrapbook post (enforce isPublic + tag consent)
+    const scrap = await prisma.scrap.findFirst({
+      where: { OR: [{ imageUrl: mediaUrl }, { videoUrl: mediaUrl }] },
+      select: { id: true, authorId: true, recipientId: true, isPublic: true },
     });
-    if (tags.length > 0 && !canViewerSeeTaggedMedia(tags, viewer.id, tags[0].taggedById)) {
-      return NextResponse.json(
-        { error: "This media is awaiting approval from tagged members." },
-        { status: 403 }
-      );
+    if (scrap) {
+      const scrapTags = await prisma.mediaTag.findMany({
+        where: { targetType: "SCRAP", targetId: scrap.id },
+        select: { taggedUserId: true, taggedById: true, status: true },
+      });
+      if (!canViewerSeeScrap(scrap, scrapTags, viewer.id, isPrivilegedRole(viewer.role))) {
+        return NextResponse.json(
+          { error: "This scrapbook media is private or awaiting approval from tagged members." },
+          { status: 403 }
+        );
+      }
+    } else {
+      // 3. For other non-album media (e.g. Forum Topic), enforce tagged-member consent if tags exist
+      const tags = await prisma.mediaTag.findMany({
+        where: { mediaUrl },
+        select: { taggedUserId: true, taggedById: true, status: true },
+      });
+      if (tags.length > 0 && !canViewerSeeTaggedMedia(tags, viewer.id, tags[0].taggedById)) {
+        return NextResponse.json(
+          { error: "This media is awaiting approval from tagged members." },
+          { status: 403 }
+        );
+      }
     }
   }
   }

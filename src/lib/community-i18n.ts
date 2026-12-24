@@ -238,6 +238,9 @@ export interface CommunityDict {
     topicTitleRequired: string;
     removeMedia: string;
     currentMediaAttached: string;
+    privateLabel: string;
+    fellowshipLabel: string;
+    visibilityError: string;
   };
 }
 
@@ -282,7 +285,8 @@ const EN: CommunityDict = {
     areaPromptPrefix: "Add your area in",
     areaPromptSuffix: "to see the closest in-person meetings to you.",
     myScrapbookWall: "My Scrapbook Wall",
-    scrapbookSubtitle: "Private to your profile unless you tag a member and they approve.",
+    scrapbookSubtitle:
+      "Choose Private or Shared with Fellowship for each post (tagged posts still await member approval).",
     selfWallPlaceholder: "Post an update or reflection on your wall...",
     otherWallPlaceholder: "Leave an encouraging scrap on this wall...",
     addMedia: "+ Add photo / video",
@@ -503,6 +507,9 @@ const EN: CommunityDict = {
     topicTitleRequired: "Please enter a topic title.",
     removeMedia: "Remove current attachment",
     currentMediaAttached: "Current attachment kept unless replaced or removed.",
+    privateLabel: "Private",
+    fellowshipLabel: "Shared with Fellowship",
+    visibilityError: "Could not update visibility. Please try again.",
   },
 };
 
@@ -547,7 +554,8 @@ const ID: CommunityDict = {
     areaPromptPrefix: "Tambahkan wilayah Anda di",
     areaPromptSuffix: "untuk melihat pertemuan tatap muka terdekat.",
     myScrapbookWall: "Dinding Scrapbook Saya",
-    scrapbookSubtitle: "Privat di profil Anda kecuali Anda menandai anggota lain dan disetujui.",
+    scrapbookSubtitle:
+      "Pilih Privat atau Dibagikan ke Persekutuan untuk setiap kiriman (kiriman bertag tetap menunggu persetujuan anggota).",
     selfWallPlaceholder: "Tulis pembaruan atau refleksi di dinding Anda...",
     otherWallPlaceholder: "Tinggalkan catatan penyemangat di dinding ini...",
     addMedia: "+ Tambah foto / video",
@@ -768,6 +776,9 @@ const ID: CommunityDict = {
     topicTitleRequired: "Masukkan judul topik.",
     removeMedia: "Hapus lampiran saat ini",
     currentMediaAttached: "Lampiran saat ini dipertahankan kecuali diganti atau dihapus.",
+    privateLabel: "Privat",
+    fellowshipLabel: "Dibagikan ke Persekutuan",
+    visibilityError: "Gagal mengubah visibilitas. Silakan coba lagi.",
   },
 };
 

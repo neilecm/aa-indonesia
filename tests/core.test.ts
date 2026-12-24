@@ -4,7 +4,7 @@ import path from "path";
 import type { User } from "@prisma/client";
 import { decryptBuffer, decryptText, encryptBuffer, encryptText, isEncryptedBuffer } from "../src/lib/crypto";
 import { sanitizeMemberProfile } from "../src/lib/privacy";
-import { canViewerSeeAlbumMedia, canViewerSeeTaggedMedia } from "../src/lib/tags";
+import { canViewerSeeAlbumMedia, canViewerSeeScrap, canViewerSeeTaggedMedia } from "../src/lib/tags";
 import { getSafeVideoEmbedUrl } from "../src/lib/youtube";
 import {
   buildWhatsAppDirectUrl,
@@ -264,6 +264,33 @@ describe("AES-256-GCM Encryption & Member Tag Consent", () => {
       { taggedUserId: "tagged-1", taggedById: "owner-1", status: "APPROVED" as const },
     ];
     expect(canViewerSeeAlbumMedia(approvedTags, "other-member", "owner-1")).toBe(true);
+  });
+
+  it("enforces Private vs Shared with Fellowship and tag consent on scrapbook posts", () => {
+    const privateScrap = { authorId: "author-1", recipientId: "wall-1", isPublic: false };
+    const publicScrap = { authorId: "author-1", recipientId: "wall-1", isPublic: true };
+
+    // Private scrap with 0 tags -> author, recipient, and privileged see; bystander does NOT
+    expect(canViewerSeeScrap(privateScrap, [], "author-1")).toBe(true);
+    expect(canViewerSeeScrap(privateScrap, [], "wall-1")).toBe(true);
+    expect(canViewerSeeScrap(privateScrap, [], "admin-1", true)).toBe(true);
+    expect(canViewerSeeScrap(privateScrap, [], "bystander-1")).toBe(false);
+
+    // Public scrap with 0 tags -> visible to all approved members
+    expect(canViewerSeeScrap(publicScrap, [], "bystander-1")).toBe(true);
+
+    // Public scrap with PENDING tag -> hidden from bystander until tagged member approves
+    const pending = [
+      { taggedUserId: "tagged-1", taggedById: "author-1", status: "PENDING" as const },
+    ];
+    expect(canViewerSeeScrap(publicScrap, pending, "bystander-1")).toBe(false);
+    expect(canViewerSeeScrap(publicScrap, pending, "tagged-1")).toBe(true);
+
+    const approved = [
+      { taggedUserId: "tagged-1", taggedById: "author-1", status: "APPROVED" as const },
+    ];
+    expect(canViewerSeeScrap(privateScrap, approved, "bystander-1")).toBe(true);
+    expect(canViewerSeeScrap(publicScrap, approved, "bystander-1")).toBe(true);
   });
 });
 

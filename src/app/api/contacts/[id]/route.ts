@@ -28,7 +28,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
         : {}),
       ...(b.phone !== undefined ? { phone: String(b.phone ?? "").trim().slice(0, 30) || null } : {}),
       ...(b.email !== undefined ? { email: String(b.email ?? "").trim().slice(0, 100) || null } : {}),
-      ...(typeof b.languages === "string" ? { languages: b.languages.trim().slice(0, 60) } : {}),
+      ...(typeof b.languages === "string" ? { languages: b.languages.trim().slice(0, 500) } : {}),
       ...(b.countryCode !== undefined
         ? { countryCode: typeof b.countryCode === "string" ? b.countryCode.trim().toUpperCase().slice(0, 2) || null : null }
         : {}),

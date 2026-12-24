@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
       audience,
       phone,
       email,
-      languages: String(b.languages ?? "English").trim().slice(0, 60) || "English",
+      languages: String(b.languages ?? "English").trim().slice(0, 500) || "English",
       countryCode: typeof b.countryCode === "string" ? b.countryCode.trim().toUpperCase().slice(0, 2) || null : null,
       isWhatsapp: b.isWhatsapp !== false,
       showPhonePublic: b.showPhonePublic !== false,

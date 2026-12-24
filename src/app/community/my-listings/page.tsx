@@ -9,6 +9,7 @@ import {
 } from "@/components/MediaAttachmentFields";
 import { COUNTRY_OPTIONS, CountryFlag, LanguagePills } from "@/components/CountryFlag";
 import { LanguageSelector } from "@/components/LanguageSelector";
+import { useLanguage } from "@/components/LanguageProvider";
 import { STALE_LISTING_DAYS } from "@/lib/listings";
 
 function getExpiryBadge(lastConfirmedAt: string): string | null {
@@ -16,6 +17,20 @@ function getExpiryBadge(lastConfirmedAt: string): string | null {
   if (days >= STALE_LISTING_DAYS) return "Expired — click Still active to republish";
   if (days >= STALE_LISTING_DAYS - 15) return "Expiring soon — click Still active";
   return null;
+}
+
+function formatCityLabel(slug: string, list: { slug: string; name: string }[]): string {
+  const match = list.find((r) => r.slug === slug);
+  if (match) return match.name;
+  return slug
+    .split("-")
+    .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ""))
+    .join(" ");
+}
+
+interface FormFeedback {
+  text: string;
+  isError: boolean;
 }
 
 interface Region {
@@ -122,11 +137,14 @@ const EMPTY_CONTACT = {
 };
 
 export default function MyListingsPage() {
-  const [lang, setLang] = useState<"en" | "id">("en");
+  const { locale: lang } = useLanguage();
   const [regions, setRegions] = useState<Region[]>(BUILTIN);
   const [meetings, setMeetings] = useState<MyMeeting[]>([]);
   const [contacts, setContacts] = useState<MyContact[]>([]);
   const [msg, setMsg] = useState("");
+  const [regionFeedback, setRegionFeedback] = useState<FormFeedback | null>(null);
+  const [meetingFeedback, setMeetingFeedback] = useState<FormFeedback | null>(null);
+  const [contactFeedback, setContactFeedback] = useState<FormFeedback | null>(null);
 
   const [newRegion, setNewRegion] = useState("");
   const [m, setM] = useState(EMPTY_MEETING);
@@ -159,14 +177,18 @@ export default function MyListingsPage() {
 
   async function addRegion(e: React.FormEvent) {
     e.preventDefault();
+    setRegionFeedback(null);
     const res = await fetch("/api/regions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: newRegion }),
     });
     const d = await res.json();
-    if (!res.ok) return setMsg(d.error ?? "Could not add hometown.");
-    setMsg(`Hometown "${d.region.name}" is available.`);
+    if (!res.ok) {
+      setRegionFeedback({ text: d.error ?? "Could not add hometown.", isError: true });
+      return;
+    }
+    setRegionFeedback({ text: `Hometown "${d.region.name}" is available.`, isError: false });
     setNewRegion("");
     setM((p) => ({ ...p, city: d.region.slug }));
     await load();
@@ -175,6 +197,7 @@ export default function MyListingsPage() {
   async function saveMeeting(e: React.FormEvent) {
     e.preventDefault();
     if (isUploadingMedia) return;
+    setMeetingFeedback(null);
     const finalImageUrl =
       uploadedMedia?.url || m.imageUrl.trim() || undefined;
 
@@ -207,8 +230,14 @@ export default function MyListingsPage() {
       body: JSON.stringify(payload),
     });
     const d = await res.json();
-    if (!res.ok) return setMsg(d.error ?? "Could not save meeting.");
-    setMsg(editingMeetingId ? "Meeting updated." : "Meeting published.");
+    if (!res.ok) {
+      setMeetingFeedback({ text: d.error ?? "Could not save meeting.", isError: true });
+      return;
+    }
+    setMeetingFeedback({
+      text: editingMeetingId ? "Meeting updated." : "Meeting published.",
+      isError: false,
+    });
     setEditingMeetingId(null);
     setM(EMPTY_MEETING);
     setPhotoFile(null);
@@ -217,6 +246,7 @@ export default function MyListingsPage() {
   }
 
   function startEditMeeting(x: MyMeeting) {
+    setMeetingFeedback(null);
     setEditingMeetingId(x.id);
     setPhotoFile(null);
     setUploadedMedia(null);
@@ -242,6 +272,7 @@ export default function MyListingsPage() {
 
   async function saveContact(e: React.FormEvent) {
     e.preventDefault();
+    setContactFeedback(null);
     const url = editingContactId ? `/api/contacts/${editingContactId}` : "/api/contacts";
     const method = editingContactId ? "PATCH" : "POST";
     const payload = {
@@ -255,8 +286,14 @@ export default function MyListingsPage() {
       body: JSON.stringify(payload),
     });
     const d = await res.json();
-    if (!res.ok) return setMsg(d.error ?? "Could not save contact.");
-    setMsg(editingContactId ? "Contact updated." : "Contact published.");
+    if (!res.ok) {
+      setContactFeedback({ text: d.error ?? "Could not save contact.", isError: true });
+      return;
+    }
+    setContactFeedback({
+      text: editingContactId ? "Contact updated." : "Contact published.",
+      isError: false,
+    });
     setEditingContactId(null);
     setC(EMPTY_CONTACT);
     await load();
@@ -314,33 +351,15 @@ export default function MyListingsPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-[#1f1f1f]">
-            {lang === "id" ? "Daftar Saya" : "My Listings"}
-          </h1>
-          <p className="mt-1 text-sm text-[#444746]">
-            {lang === "id"
-              ? "Tambah dan kelola pertemuan, kota asal, kontak Loner, Al-Anon, dan helpline Anda sendiri."
-              : "Add and maintain your own meetings, hometown, Loner, Al-Anon and helpline contacts. You can edit, confirm, or remove your own listings anytime."}
-          </p>
-        </div>
-        <div className="flex gap-1 rounded-full border border-slate-200 bg-white p-1 text-xs">
-          <button
-            type="button"
-            onClick={() => setLang("en")}
-            className={`rounded-full px-3 py-1 font-medium ${lang === "en" ? "bg-[#0b57d0] text-white" : "text-[#444746]"}`}
-          >
-            EN
-          </button>
-          <button
-            type="button"
-            onClick={() => setLang("id")}
-            className={`rounded-full px-3 py-1 font-medium ${lang === "id" ? "bg-[#0b57d0] text-white" : "text-[#444746]"}`}
-          >
-            ID
-          </button>
-        </div>
+      <div>
+        <h1 className="text-2xl font-semibold text-[#1f1f1f]">
+          {lang === "id" ? "Daftar Saya" : "My Listings"}
+        </h1>
+        <p className="mt-1 text-sm text-[#444746]">
+          {lang === "id"
+            ? "Tambah dan kelola pertemuan, kota asal, kontak Loner, Al-Anon, dan helpline Anda sendiri."
+            : "Add and maintain your own meetings, hometown, Loner, Al-Anon and helpline contacts. You can edit, confirm, or remove your own listings anytime."}
+        </p>
       </div>
 
       {msg && (
@@ -353,21 +372,36 @@ export default function MyListingsPage() {
         <h2 className="text-base font-semibold">
           {lang === "id" ? "Tambah kota asal saya" : "Add my hometown"}
         </h2>
-        <form onSubmit={addRegion} className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end">
-          <div className="flex-1">
-            <label className={labelCls}>{lang === "id" ? "Nama kota *" : "Hometown name *"}</label>
-            <input
-              aria-label="Hometown name"
-              className={input}
-              placeholder={lang === "id" ? "mis. Bandung" : "e.g. Bandung"}
-              value={newRegion}
-              onChange={(e) => setNewRegion(e.target.value)}
-              required
-            />
+        <form onSubmit={addRegion} className="mt-3 space-y-2">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+            <div className="flex-1">
+              <label className={labelCls}>{lang === "id" ? "Nama kota *" : "Hometown name *"}</label>
+              <input
+                aria-label="Hometown name"
+                className={input}
+                placeholder={lang === "id" ? "mis. Bandung" : "e.g. Bandung"}
+                value={newRegion}
+                onChange={(e) => setNewRegion(e.target.value)}
+                required
+              />
+            </div>
+            <button className={btn} data-testid="add-region">
+              {lang === "id" ? "Tambah kota" : "Add hometown"}
+            </button>
           </div>
-          <button className={btn} data-testid="add-region">
-            {lang === "id" ? "Tambah kota" : "Add hometown"}
-          </button>
+          {regionFeedback && (
+            <p
+              role={regionFeedback.isError ? "alert" : "status"}
+              data-testid="region-msg"
+              className={`rounded-xl px-3.5 py-2 text-xs font-medium ${
+                regionFeedback.isError
+                  ? "border border-red-200 bg-red-50 text-red-700"
+                  : "border border-emerald-200 bg-emerald-50 text-emerald-800"
+              }`}
+            >
+              {regionFeedback.text}
+            </p>
+          )}
         </form>
       </section>
 
@@ -487,7 +521,20 @@ export default function MyListingsPage() {
               compact
             />
           </div>
-          <div className="sm:col-span-2">
+          <div className="space-y-2 sm:col-span-2">
+            {meetingFeedback && (
+              <p
+                role={meetingFeedback.isError ? "alert" : "status"}
+                data-testid="meeting-msg"
+                className={`rounded-xl px-3.5 py-2 text-xs font-medium ${
+                  meetingFeedback.isError
+                    ? "border border-red-200 bg-red-50 text-red-700"
+                    : "border border-emerald-200 bg-emerald-50 text-emerald-800"
+                }`}
+              >
+                {meetingFeedback.text}
+              </p>
+            )}
             <button className={btn} data-testid="add-meeting" disabled={isUploadingMedia}>
               {isUploadingMedia
                 ? lang === "id" ? "Mengunggah media..." : "Uploading media..."
@@ -527,12 +574,12 @@ export default function MyListingsPage() {
                   )}
                 </div>
                 <div className="text-xs text-[#444746]">
-                  {DAYS[x.dayOfWeek]} {x.time24} - {x.city} • Confirmed{" "}
+                  {DAYS[x.dayOfWeek]} {x.time24} - {formatCityLabel(x.city, regions)} • Confirmed{" "}
                   {new Date(x.lastConfirmedAt).toLocaleDateString("en-GB", { timeZone: "Asia/Jakarta" })}
                 </div>
               </div>
               <div className="flex flex-wrap gap-1.5">
-                {x.format !== "IN_PERSON" && (
+                {x.format !== "IN_PERSON" && Boolean(x.zoomUrl || x.zoomMeetingId) && (
                   <JoinZoomButton meetingTitle={x.title} format={x.format} zoomUrl={x.zoomUrl} zoomMeetingId={x.zoomMeetingId} />
                 )}
                 <button type="button" onClick={() => startEditMeeting(x)} className={pill} data-testid="edit-meeting">
@@ -660,7 +707,20 @@ export default function MyListingsPage() {
                 : "When unchecked, your phone or email shows as 'Members only' to logged-out visitors."}
             </p>
           </div>
-          <div className="sm:col-span-2">
+          <div className="space-y-2 sm:col-span-2">
+            {contactFeedback && (
+              <p
+                role={contactFeedback.isError ? "alert" : "status"}
+                data-testid="contact-msg"
+                className={`rounded-xl px-3.5 py-2 text-xs font-medium ${
+                  contactFeedback.isError
+                    ? "border border-red-200 bg-red-50 text-red-700"
+                    : "border border-emerald-200 bg-emerald-50 text-emerald-800"
+                }`}
+              >
+                {contactFeedback.text}
+              </p>
+            )}
             <button className={btn} data-testid="add-contact">
               {editingContactId
                 ? lang === "id" ? "Simpan kontak" : "Save contact"

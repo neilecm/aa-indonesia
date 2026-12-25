@@ -7,6 +7,7 @@ import { COUNTRY_OPTIONS, CountryFlag } from "@/components/CountryFlag";
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { MapPinPicker } from "@/components/MapPinPicker";
 import { Trash2, Upload } from "@/components/Icons";
+import { useLanguage } from "@/components/LanguageProvider";
 
 interface ProfileData {
   displayName: string;
@@ -29,10 +30,12 @@ interface ProfileData {
   showLanguages: boolean;
   showCountry: boolean;
   available12Step: boolean;
+  availableToSponsor: boolean;
 }
 
 export default function PrivacySettingsPage() {
   const router = useRouter();
+  const { t } = useLanguage();
   const [form, setForm] = useState<ProfileData | null>(null);
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState("");
@@ -406,14 +409,33 @@ export default function PrivacySettingsPage() {
           />
         </div>
 
-        <label className="flex items-center gap-2 text-xs font-semibold text-slate-800">
-          <input
-            type="checkbox"
-            checked={form.available12Step}
-            onChange={(e) => setForm({ ...form, available12Step: e.target.checked })}
-          />
-          Available for 12th-Step peer support calls / messages
-        </label>
+        <div className="space-y-3 rounded-2xl border border-slate-200 bg-[#f8fafc] p-4">
+          <label className="flex items-center gap-2 text-xs font-semibold text-slate-800">
+            <input
+              type="checkbox"
+              checked={form.available12Step}
+              onChange={(e) => setForm({ ...form, available12Step: e.target.checked })}
+            />
+            <span>{t.settings.available12StepLabel}</span>
+          </label>
+
+          <div className="space-y-1">
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-800">
+              <input
+                type="checkbox"
+                data-testid="settings-available-to-sponsor"
+                checked={Boolean(form.availableToSponsor)}
+                onChange={(e) =>
+                  setForm({ ...form, availableToSponsor: e.target.checked })
+                }
+              />
+              <span>{t.settings.availableToSponsorLabel}</span>
+            </label>
+            <p className="pl-5 text-[11px] text-[#444746]">
+              {t.settings.availableToSponsorHelper}
+            </p>
+          </div>
+        </div>
 
         <div className="flex flex-wrap items-center gap-3">
           <button

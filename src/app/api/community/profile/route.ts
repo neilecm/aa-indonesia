@@ -32,6 +32,7 @@ export async function PATCH(req: NextRequest) {
       showLanguages?: boolean;
       showCountry?: boolean;
       available12Step?: boolean;
+      availableToSponsor?: boolean;
     };
 
     const normalizedCountry =
@@ -100,41 +101,51 @@ export async function PATCH(req: NextRequest) {
         ...(typeof body.available12Step === "boolean"
           ? { available12Step: body.available12Step }
           : {}),
+        ...(typeof body.availableToSponsor === "boolean"
+          ? { availableToSponsor: body.availableToSponsor }
+          : {}),
       },
     });
 
     const { decryptText } = await import("@/lib/crypto");
     const decryptedSobriety = updated.sobrietyDate ? decryptText(updated.sobrietyDate) : null;
+    const decryptedHomeGroup = updated.homeGroup ? decryptText(updated.homeGroup) : null;
+    const cleanHomeGroup =
+      decryptedHomeGroup && !decryptedHomeGroup.startsWith("enc:v1:")
+        ? decryptedHomeGroup
+        : null;
     const rawDate =
       (typeof body.sobrietyDate === "string" && body.sobrietyDate.trim()) ||
       (decryptedSobriety && !decryptedSobriety.startsWith("enc:v1:") ? decryptedSobriety.trim() : "");
     if (/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
       const parsedDate = new Date(`${rawDate}T00:00:00.000Z`);
       if (!Number.isNaN(parsedDate.getTime())) {
-        const decryptedHomeGroup = updated.homeGroup ? decryptText(updated.homeGroup) : null;
         await prisma.sobrietyRecord.upsert({
           where: { userId: updated.id },
           update: {
             displayName: updated.displayName,
             sobrietyStartDate: parsedDate,
-            availableToSponsor: updated.available12Step,
-            homeGroup:
-              decryptedHomeGroup && !decryptedHomeGroup.startsWith("enc:v1:")
-                ? decryptedHomeGroup
-                : null,
+            availableToSponsor: updated.availableToSponsor,
+            homeGroup: cleanHomeGroup,
           },
           create: {
             userId: updated.id,
             displayName: updated.displayName,
             sobrietyStartDate: parsedDate,
-            availableToSponsor: updated.available12Step,
-            homeGroup:
-              decryptedHomeGroup && !decryptedHomeGroup.startsWith("enc:v1:")
-                ? decryptedHomeGroup
-                : null,
+            availableToSponsor: updated.availableToSponsor,
+            homeGroup: cleanHomeGroup,
           },
         });
       }
+    } else if (typeof body.availableToSponsor === "boolean" || typeof body.displayName === "string") {
+      await prisma.sobrietyRecord.updateMany({
+        where: { userId: updated.id },
+        data: {
+          displayName: updated.displayName,
+          availableToSponsor: updated.availableToSponsor,
+          ...(body.homeGroup !== undefined ? { homeGroup: cleanHomeGroup } : {}),
+        },
+      });
     }
 
     return NextResponse.json({

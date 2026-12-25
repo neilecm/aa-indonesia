@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Users } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -10,8 +11,8 @@ interface SponsorRecord {
   displayName: string;
   availableToSponsor: boolean;
   homeGroup: string | null;
-  durationLabel: string;
-  daysSober: number;
+  durationLabel: string | null;
+  daysSober: number | null;
 }
 
 export default function CommunitySponsorsPage() {
@@ -27,8 +28,11 @@ export default function CommunitySponsorsPage() {
         return;
       }
       if (bRes.ok) {
-        const data = (await bRes.json()) as { records?: SponsorRecord[] };
-        setRecords(data.records ?? []);
+        const data = (await bRes.json()) as {
+          records?: SponsorRecord[];
+          userSponsors?: SponsorRecord[];
+        };
+        setRecords([...(data.records ?? []), ...(data.userSponsors ?? [])]);
       }
       setLoading(false);
     });
@@ -55,7 +59,14 @@ export default function CommunitySponsorsPage() {
           <div className="py-8 text-center">
             <p className="text-sm font-semibold text-[#1f1f1f]">{t.sponsors.emptyTitle}</p>
             <p className="mt-1 text-xs text-[#444746]">
-              {t.sponsors.emptyBody}
+              {t.sponsors.emptyBodyPrefix}
+              <Link
+                href="/community/settings"
+                className="font-semibold text-[#0b57d0] hover:underline"
+              >
+                {t.sponsors.emptyBodyLink}
+              </Link>
+              {t.sponsors.emptyBodySuffix}
             </p>
           </div>
         ) : (
@@ -68,12 +79,17 @@ export default function CommunitySponsorsPage() {
                     {t.sponsors.availableBadge}
                   </span>
                 </div>
-                <p className="mt-1.5 text-[#444746]">
-                  {t.sponsors.sobrietyLabel} <strong className="text-[#1f1f1f]">{s.durationLabel}</strong> ({s.daysSober.toLocaleString()} {t.sponsors.daysLabel})
-                </p>
+                {s.durationLabel && s.daysSober != null && (
+                  <p className="mt-1.5 text-[#444746]">
+                    {t.sponsors.sobrietyLabel}{" "}
+                    <strong className="text-[#1f1f1f]">{s.durationLabel}</strong> (
+                    {s.daysSober.toLocaleString()} {t.sponsors.daysLabel})
+                  </p>
+                )}
                 {s.homeGroup && (
                   <p className="mt-0.5 text-[#444746]">
-                    {t.sponsors.homeGroupLabel} <strong className="text-[#1f1f1f]">{s.homeGroup}</strong>
+                    {t.sponsors.homeGroupLabel}{" "}
+                    <strong className="text-[#1f1f1f]">{s.homeGroup}</strong>
                   </p>
                 )}
               </div>

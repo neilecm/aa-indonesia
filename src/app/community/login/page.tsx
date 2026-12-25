@@ -4,9 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { MapPinPicker } from "@/components/MapPinPicker";
+import { useLanguage } from "@/components/LanguageProvider";
 
 export default function CommunityLoginPage() {
   const router = useRouter();
+  const { t } = useLanguage();
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -155,14 +157,20 @@ export default function CommunityLoginPage() {
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                 />
               </div>
-              <label className="flex items-center gap-2 text-xs font-medium text-[#444746]">
-                <input
-                  type="checkbox"
-                  checked={availableToSponsor}
-                  onChange={(e) => setAvailableToSponsor(e.target.checked)}
-                />
-                I am available to sponsor other members
-              </label>
+              <div className="space-y-1">
+                <label className="flex items-center gap-2 text-xs font-medium text-[#444746]">
+                  <input
+                    type="checkbox"
+                    data-testid="register-available-to-sponsor"
+                    checked={availableToSponsor}
+                    onChange={(e) => setAvailableToSponsor(e.target.checked)}
+                  />
+                  <span>{t.settings.registerSponsorLabel}</span>
+                </label>
+                <p className="pl-5 text-[11px] text-slate-500">
+                  {t.settings.registerSponsorNote}
+                </p>
+              </div>
             </>
           )}
 

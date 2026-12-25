@@ -22,16 +22,32 @@ export async function GET() {
     return NextResponse.json({ error: "Please sign in." }, { status: 401 });
   }
 
-  const rows = await prisma.sobrietyRecord.findMany({
-    orderBy: [{ sobrietyStartDate: "asc" }, { displayName: "asc" }],
-    select: {
-      id: true,
-      displayName: true,
-      sobrietyStartDate: true,
-      availableToSponsor: true,
-      homeGroup: true,
-    },
-  });
+  const [rows, usersWithoutRecord] = await Promise.all([
+    prisma.sobrietyRecord.findMany({
+      orderBy: [{ sobrietyStartDate: "asc" }, { displayName: "asc" }],
+      select: {
+        id: true,
+        displayName: true,
+        sobrietyStartDate: true,
+        availableToSponsor: true,
+        homeGroup: true,
+      },
+    }),
+    prisma.user.findMany({
+      where: {
+        status: "APPROVED",
+        availableToSponsor: true,
+        sobrietyRecord: null,
+      },
+      orderBy: { displayName: "asc" },
+      select: {
+        id: true,
+        displayName: true,
+        homeGroup: true,
+        showHomeGroup: true,
+      },
+    }),
+  ]);
 
   const now = new Date();
   const records = rows.map((r) => ({
@@ -42,5 +58,14 @@ export async function GET() {
     ...computeSobrietyMilestones(r.sobrietyStartDate, now),
   }));
 
-  return NextResponse.json({ records });
+  const userSponsors = usersWithoutRecord.map((u) => ({
+    id: `user-${u.id}`,
+    displayName: u.displayName,
+    availableToSponsor: true,
+    homeGroup: u.showHomeGroup ? safeHomeGroup(u.homeGroup) : null,
+    durationLabel: null,
+    daysSober: null,
+  }));
+
+  return NextResponse.json({ records, userSponsors });
 }

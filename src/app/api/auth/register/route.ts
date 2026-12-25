@@ -80,7 +80,8 @@ export async function POST(req: NextRequest) {
         showHomeGroup: false,
         showSobrietyDate: false,
         showLanguages: false,
-        available12Step: availableToSponsor,
+        available12Step: false,
+        availableToSponsor,
       },
     });
 

@@ -95,7 +95,8 @@ model User {
   showSobrietyDate Boolean @default(false)
   showLanguages    Boolean @default(false)
   showCountry      Boolean @default(true)
-  available12Step  Boolean @default(false)
+  available12Step    Boolean @default(false)
+  availableToSponsor Boolean @default(false)
 
   inviteCodeUsed String?
   createdAt      DateTime @default(now())

@@ -54,6 +54,7 @@ function makeUser(overrides: Partial<User> = {}): User {
     showSobrietyDate: false,
     showLanguages: false,
     available12Step: false,
+    availableToSponsor: false,
     inviteCodeUsed: null,
     createdAt: new Date(),
     updatedAt: new Date(),

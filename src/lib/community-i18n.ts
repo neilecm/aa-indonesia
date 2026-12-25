@@ -88,7 +88,17 @@ export interface CommunityDict {
     homeGroupLabel: string;
     emptyTitle: string;
     emptyBody: string;
+    emptyBodyPrefix: string;
+    emptyBodyLink: string;
+    emptyBodySuffix: string;
     loading: string;
+  };
+  settings: {
+    available12StepLabel: string;
+    availableToSponsorLabel: string;
+    availableToSponsorHelper: string;
+    registerSponsorLabel: string;
+    registerSponsorNote: string;
   };
   admin: {
     title: string;
@@ -331,7 +341,18 @@ const EN: CommunityDict = {
     homeGroupLabel: "Home Group:",
     emptyTitle: "No members are marked as available to sponsor yet.",
     emptyBody: "Members can opt in under Settings, or an Admin can toggle availability in the Admin panel.",
+    emptyBodyPrefix: "Members can opt in under ",
+    emptyBodyLink: "Settings",
+    emptyBodySuffix: ", or an Admin can toggle availability in the Admin panel.",
     loading: "Loading sponsors...",
+  },
+  settings: {
+    available12StepLabel: "Available for 12th-Step peer support calls / messages",
+    availableToSponsorLabel: "Available for sponsorship (open to sponsoring newcomers/members)",
+    availableToSponsorHelper:
+      "When checked, you will appear on the Available Sponsors page for approved members.",
+    registerSponsorLabel: "Available for sponsorship (open to sponsoring newcomers/members)",
+    registerSponsorNote: "You can change this anytime in Settings.",
   },
   admin: {
     title: "Admin & Moderation",
@@ -600,7 +621,20 @@ const ID: CommunityDict = {
     homeGroupLabel: "Grup Utama:",
     emptyTitle: "Belum ada anggota yang ditandai tersedia sebagai sponsor.",
     emptyBody: "Anggota dapat mengaktifkannya di Pengaturan, atau Admin dapat mengaturnya di Panel Admin.",
+    emptyBodyPrefix: "Anggota dapat mengaktifkannya di ",
+    emptyBodyLink: "Pengaturan",
+    emptyBodySuffix: ", atau Admin dapat mengaturnya di Panel Admin.",
     loading: "Memuat sponsor...",
+  },
+  settings: {
+    available12StepLabel: "Tersedia untuk panggilan / pesan dukungan Langkah ke-12",
+    availableToSponsorLabel:
+      "Tersedia menjadi sponsor (terbuka membimbing pendatang baru/anggota)",
+    availableToSponsorHelper:
+      "Jika dicentang, Anda akan tampil di halaman Sponsor yang Tersedia bagi anggota terdaftar.",
+    registerSponsorLabel:
+      "Tersedia menjadi sponsor (terbuka membimbing pendatang baru/anggota)",
+    registerSponsorNote: "Anda dapat mengubahnya kapan saja di Pengaturan.",
   },
   admin: {
     title: "Admin & Moderasi",

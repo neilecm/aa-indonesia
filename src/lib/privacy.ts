@@ -9,6 +9,7 @@ export interface PublicMemberProfile {
   role: string;
   ghostMode: boolean;
   available12Step: boolean;
+  availableToSponsor: boolean;
   whatsapp: string | null;
   contactEmail: string | null;
   homeGroup: string | null;
@@ -55,6 +56,7 @@ export function sanitizeMemberProfile(
     role: member.role,
     ghostMode: member.ghostMode,
     available12Step: member.available12Step,
+    availableToSponsor: member.availableToSponsor,
     whatsapp: isOwnProfile || member.showWhatsapp ? decryptText(member.whatsapp) : null,
     contactEmail: isOwnProfile || member.showEmail ? decryptText(member.contactEmail) : null,
     homeGroup: isOwnProfile || member.showHomeGroup ? decryptText(member.homeGroup) : null,

@@ -610,6 +610,46 @@ export function MeetingManagerClient({
                   onUploadingChange={setIsUploadingMedia}
                   testIdPrefix="meeting-media"
                 />
+                {!uploadedMedia && (existingVideoUrl || existingImageUrl) && (
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {existingVideoUrl ? (
+                        <video
+                          src={existingVideoUrl}
+                          controls
+                          playsInline
+                          preload="metadata"
+                          className="h-14 w-24 shrink-0 rounded-lg bg-black"
+                        />
+                      ) : existingImageUrl ? (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={existingImageUrl}
+                          alt="Attached meeting media"
+                          className="h-12 w-16 shrink-0 rounded-lg border border-slate-200 object-cover"
+                        />
+                      ) : null}
+                      <div className="min-w-0">
+                        <p className="font-semibold text-[#1f1f1f]">
+                          {existingVideoUrl ? "Attached video" : "Attached image"}
+                        </p>
+                        <p className="truncate text-[11px] text-[#444746]">
+                          {(existingVideoUrl || existingImageUrl || "").split("/").pop()}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExistingImageUrl(null);
+                        setExistingVideoUrl(null);
+                      }}
+                      className="inline-flex w-fit shrink-0 items-center rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-3">

@@ -260,29 +260,42 @@ export function MediaAttachmentFields({
 
       {!isUploading && !activeError && uploadedMedia && (
         <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2">
-          {uploadedMedia.kind === "image" && (
+          {uploadedMedia.kind === "image" ? (
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
               src={uploadedMedia.url}
               alt={file?.name || t.media.uploaded}
               className="h-10 w-10 rounded-lg border border-emerald-200 object-cover"
             />
+          ) : (
+            <video
+              src={uploadedMedia.url}
+              controls
+              playsInline
+              preload="metadata"
+              className="h-12 w-20 rounded-lg bg-black"
+            />
           )}
-          <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-800">
-            <svg
-              viewBox="0 0 20 20"
-              fill="currentColor"
-              className="h-3.5 w-3.5 shrink-0"
-              aria-hidden="true"
-            >
-              <path
-                fillRule="evenodd"
-                d="M16.704 5.29a1 1 0 0 1 .006 1.414l-7.25 7.3a1 1 0 0 1-1.42 0l-3.25-3.27a1 1 0 1 1 1.42-1.41l2.54 2.556 6.54-6.584a1 1 0 0 1 1.414-.006Z"
-                clipRule="evenodd"
-              />
-            </svg>
-            <span>{t.media.uploaded}</span>
-          </span>
+          <div className="min-w-0">
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-800">
+              <svg
+                viewBox="0 0 20 20"
+                fill="currentColor"
+                className="h-3.5 w-3.5 shrink-0"
+                aria-hidden="true"
+              >
+                <path
+                  fillRule="evenodd"
+                  d="M16.704 5.29a1 1 0 0 1 .006 1.414l-7.25 7.3a1 1 0 0 1-1.42 0l-3.25-3.27a1 1 0 1 1 1.42-1.41l2.54 2.556 6.54-6.584a1 1 0 0 1 1.414-.006Z"
+                  clipRule="evenodd"
+                />
+              </svg>
+              <span>{t.media.uploaded}</span>
+            </span>
+            {file?.name && (
+              <p className="truncate text-[11px] text-emerald-700">{file.name}</p>
+            )}
+          </div>
         </div>
       )}
 

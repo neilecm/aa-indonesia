@@ -459,6 +459,29 @@ export function MeetingsExplorer({
                               {locale === "id" ? m.entryNotesId || m.entryNotes : m.entryNotes}
                             </p>
                           )}
+                          {m.videoUrl && (
+                            <video
+                              src={m.videoUrl}
+                              controls
+                              playsInline
+                              preload="metadata"
+                              className="mt-2 max-h-44 w-full max-w-xs rounded-xl bg-black"
+                            />
+                          )}
+                          {!m.videoUrl && m.imageUrl && (
+                            <button
+                              type="button"
+                              onClick={() => setSelectedMeeting(m)}
+                              className="mt-2 block overflow-hidden rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#0b57d0]"
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={m.imageUrl}
+                                alt={title}
+                                className="h-24 w-36 object-cover transition hover:opacity-90"
+                              />
+                            </button>
+                          )}
                         </td>
 
                         <td className="py-4 pr-4 align-top">
@@ -586,6 +609,30 @@ export function MeetingsExplorer({
                         <AlertCircle strokeWidth={1.75} className="h-3 w-3" />
                         <span>{t.common.paused}</span>
                       </div>
+                    )}
+
+                    {m.videoUrl && (
+                      <video
+                        src={m.videoUrl}
+                        controls
+                        playsInline
+                        preload="metadata"
+                        className="mt-2 max-h-48 w-full rounded-xl bg-black"
+                      />
+                    )}
+                    {!m.videoUrl && m.imageUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedMeeting(m)}
+                        className="mt-2 block overflow-hidden rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#0b57d0]"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={m.imageUrl}
+                          alt={title}
+                          className="h-28 w-44 object-cover"
+                        />
+                      </button>
                     )}
 
                     <div className="mt-3 flex flex-wrap items-center gap-2">

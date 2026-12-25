@@ -77,6 +77,48 @@ export function canViewerSeeScrap(
   return scrap.isPublic;
 }
 
+export function canViewerAccessMediaRecord(input: {
+  viewerId: string;
+  viewerIsPrivileged: boolean;
+  albumPhoto?: {
+    album: { userId: string; isPublic: boolean };
+    tags: Pick<SimpleMediaTag, "taggedUserId" | "taggedById" | "status">[];
+  } | null;
+  scrap?: {
+    authorId: string;
+    recipientId: string;
+    isPublic: boolean;
+    tags: Pick<SimpleMediaTag, "taggedUserId" | "taggedById" | "status">[];
+  } | null;
+  directTags?: Pick<SimpleMediaTag, "taggedUserId" | "taggedById" | "status">[];
+}): boolean {
+  if (input.viewerIsPrivileged) return true;
+  if (input.albumPhoto) {
+    return canViewerSeeAlbumMedia(
+      input.albumPhoto.tags,
+      input.viewerId,
+      input.albumPhoto.album.userId,
+      input.albumPhoto.album.isPublic
+    );
+  }
+  if (input.scrap) {
+    return canViewerSeeScrap(
+      input.scrap,
+      input.scrap.tags,
+      input.viewerId,
+      input.viewerIsPrivileged
+    );
+  }
+  if (input.directTags && input.directTags.length > 0) {
+    return canViewerSeeTaggedMedia(
+      input.directTags,
+      input.viewerId,
+      input.directTags[0].taggedById
+    );
+  }
+  return true;
+}
+
 export async function createMediaTagsForUpload(input: {
   targetType: "ALBUM_PHOTO" | "SCRAP" | "TOPIC";
   targetId: string;

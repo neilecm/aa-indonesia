@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getApprovedUser, isPrivilegedRole } from "@/lib/auth";
 import { kademliaReadMedia } from "@/lib/kademlia";
 import { prisma } from "@/lib/prisma";
-import { canViewerSeeAlbumMedia, canViewerSeeScrap, canViewerSeeTaggedMedia } from "@/lib/tags";
+import { canViewerAccessMediaRecord } from "@/lib/tags";
 
 export async function GET(
   req: NextRequest,
@@ -43,61 +43,74 @@ export async function GET(
       );
     }
   } else {
+    const viewerIsPrivileged = isPrivilegedRole(viewer.role);
 
-  // 1. Check if this media belongs to a member's private PhotoAlbum
-  const albumPhoto = await prisma.albumPhoto.findFirst({
-    where: { OR: [{ imageUrl: mediaUrl }, { videoUrl: mediaUrl }] },
-    include: {
-      album: { select: { userId: true, isPublic: true } },
-      tags: { select: { taggedUserId: true, taggedById: true, status: true } },
-    },
-  });
-
-  if (albumPhoto) {
-    if (
-      !canViewerSeeAlbumMedia(
-        albumPhoto.tags,
-        viewer.id,
-        albumPhoto.album.userId,
-        albumPhoto.album.isPublic
-      )
-    ) {
-      return NextResponse.json(
-        { error: "This album photo/video is private or awaiting approval from tagged members." },
-        { status: 403 }
-      );
-    }
-  } else {
-    // 2. Check if this media belongs to a Scrapbook post (enforce isPublic + tag consent)
-    const scrap = await prisma.scrap.findFirst({
+    // 1. Check if this media belongs to a member's private PhotoAlbum
+    const albumPhoto = await prisma.albumPhoto.findFirst({
       where: { OR: [{ imageUrl: mediaUrl }, { videoUrl: mediaUrl }] },
-      select: { id: true, authorId: true, recipientId: true, isPublic: true },
+      include: {
+        album: { select: { userId: true, isPublic: true } },
+        tags: { select: { taggedUserId: true, taggedById: true, status: true } },
+      },
     });
-    if (scrap) {
-      const scrapTags = await prisma.mediaTag.findMany({
-        where: { targetType: "SCRAP", targetId: scrap.id },
-        select: { taggedUserId: true, taggedById: true, status: true },
-      });
-      if (!canViewerSeeScrap(scrap, scrapTags, viewer.id, isPrivilegedRole(viewer.role))) {
+
+    if (albumPhoto) {
+      if (
+        !canViewerAccessMediaRecord({
+          viewerId: viewer.id,
+          viewerIsPrivileged,
+          albumPhoto,
+        })
+      ) {
         return NextResponse.json(
-          { error: "This scrapbook media is private or awaiting approval from tagged members." },
+          { error: "This album photo/video is private or awaiting approval from tagged members." },
           { status: 403 }
         );
       }
     } else {
-      // 3. For other non-album media (e.g. Forum Topic), enforce tagged-member consent if tags exist
-      const tags = await prisma.mediaTag.findMany({
-        where: { mediaUrl },
-        select: { taggedUserId: true, taggedById: true, status: true },
+      // 2. Check if this media belongs to a Scrapbook post (enforce isPublic + tag consent)
+      const scrap = await prisma.scrap.findFirst({
+        where: { OR: [{ imageUrl: mediaUrl }, { videoUrl: mediaUrl }] },
+        select: { id: true, authorId: true, recipientId: true, isPublic: true },
       });
-      if (tags.length > 0 && !canViewerSeeTaggedMedia(tags, viewer.id, tags[0].taggedById)) {
-        return NextResponse.json(
-          { error: "This media is awaiting approval from tagged members." },
-          { status: 403 }
-        );
+      if (scrap) {
+        const scrapTags = await prisma.mediaTag.findMany({
+          where: { targetType: "SCRAP", targetId: scrap.id },
+          select: { taggedUserId: true, taggedById: true, status: true },
+        });
+        if (
+          !canViewerAccessMediaRecord({
+            viewerId: viewer.id,
+            viewerIsPrivileged,
+            scrap: { ...scrap, tags: scrapTags },
+          })
+        ) {
+          return NextResponse.json(
+            { error: "This scrapbook media is private or awaiting approval from tagged members." },
+            { status: 403 }
+          );
+        }
+      } else {
+        // 3. For other non-album media (e.g. Forum Topic), enforce tagged-member consent if tags exist
+        const directTags = await prisma.mediaTag.findMany({
+          where: { mediaUrl },
+          select: { taggedUserId: true, taggedById: true, status: true },
+        });
+        if (
+          directTags.length > 0 &&
+          !canViewerAccessMediaRecord({
+            viewerId: viewer.id,
+            viewerIsPrivileged,
+            directTags,
+          })
+        ) {
+          return NextResponse.json(
+            { error: "This media is awaiting approval from tagged members." },
+            { status: 403 }
+          );
+        }
       }
     }
-  }
   }
 
   const media = await kademliaReadMedia(id);

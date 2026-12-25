@@ -100,9 +100,26 @@ export default async function CommunityHomePage() {
           .slice(0, 5)
       : [];
 
-  const scrapTags = await prisma.mediaTag.findMany({
-    where: { targetType: "SCRAP", targetId: { in: rawScraps.map((s) => s.id) } },
-  });
+  const scrapIdsForTags = pendingTags
+    .filter((t) => t.targetType === "SCRAP")
+    .map((t) => t.targetId);
+  const [scrapTags, taggedScraps] = await Promise.all([
+    prisma.mediaTag.findMany({
+      where: { targetType: "SCRAP", targetId: { in: rawScraps.map((s) => s.id) } },
+    }),
+    scrapIdsForTags.length > 0
+      ? prisma.scrap.findMany({
+          where: { id: { in: scrapIdsForTags } },
+          select: { id: true, body: true, imageUrl: true, videoUrl: true, youtubeUrl: true },
+        })
+      : Promise.resolve([]),
+  ]);
+  const taggedScrapMap = new Map(taggedScraps.map((s) => [s.id, s]));
+  const enrichedPendingTags = pendingTags.map((t) => ({
+    ...t,
+    scrap: t.targetType === "SCRAP" ? taggedScrapMap.get(t.targetId) ?? null : null,
+  }));
+
   const scraps = rawScraps.filter((s) =>
     canViewerSeeScrap(
       s,
@@ -346,7 +363,7 @@ export default async function CommunityHomePage() {
           </section>
         )}
 
-        <TagApprovalsClient pendingTags={pendingTags} />
+        <TagApprovalsClient pendingTags={enrichedPendingTags} />
 
         {pendingNotes.length > 0 && (
           <section className="rounded-3xl bg-[#f0f4f9] p-5">

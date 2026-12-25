@@ -4,7 +4,12 @@ import path from "path";
 import type { User } from "@prisma/client";
 import { decryptBuffer, decryptText, encryptBuffer, encryptText, isEncryptedBuffer } from "../src/lib/crypto";
 import { sanitizeMemberProfile } from "../src/lib/privacy";
-import { canViewerSeeAlbumMedia, canViewerSeeScrap, canViewerSeeTaggedMedia } from "../src/lib/tags";
+import {
+  canViewerAccessMediaRecord,
+  canViewerSeeAlbumMedia,
+  canViewerSeeScrap,
+  canViewerSeeTaggedMedia,
+} from "../src/lib/tags";
 import { getSafeVideoEmbedUrl } from "../src/lib/youtube";
 import {
   buildWhatsAppDirectUrl,
@@ -336,6 +341,57 @@ describe("AES-256-GCM Encryption & Member Tag Consent", () => {
     ];
     expect(canViewerSeeScrap(privateScrap, approved, "bystander-1")).toBe(true);
     expect(canViewerSeeScrap(publicScrap, approved, "bystander-1")).toBe(true);
+  });
+
+  it("allows tagged member (non-admin) to preview PENDING media while blocking unrelated members", () => {
+    const pendingTag = [
+      { taggedUserId: "tagged-member", taggedById: "uploader-1", status: "PENDING" as const },
+    ];
+
+    expect(
+      canViewerAccessMediaRecord({
+        viewerId: "tagged-member",
+        viewerIsPrivileged: false,
+        albumPhoto: { album: { userId: "uploader-1", isPublic: false }, tags: pendingTag },
+      })
+    ).toBe(true);
+    expect(
+      canViewerAccessMediaRecord({
+        viewerId: "unrelated-member",
+        viewerIsPrivileged: false,
+        albumPhoto: { album: { userId: "uploader-1", isPublic: false }, tags: pendingTag },
+      })
+    ).toBe(false);
+
+    expect(
+      canViewerAccessMediaRecord({
+        viewerId: "tagged-member",
+        viewerIsPrivileged: false,
+        scrap: { authorId: "uploader-1", recipientId: "uploader-1", isPublic: false, tags: pendingTag },
+      })
+    ).toBe(true);
+    expect(
+      canViewerAccessMediaRecord({
+        viewerId: "unrelated-member",
+        viewerIsPrivileged: false,
+        scrap: { authorId: "uploader-1", recipientId: "uploader-1", isPublic: false, tags: pendingTag },
+      })
+    ).toBe(false);
+
+    expect(
+      canViewerAccessMediaRecord({
+        viewerId: "tagged-member",
+        viewerIsPrivileged: false,
+        directTags: pendingTag,
+      })
+    ).toBe(true);
+    expect(
+      canViewerAccessMediaRecord({
+        viewerId: "unrelated-member",
+        viewerIsPrivileged: false,
+        directTags: pendingTag,
+      })
+    ).toBe(false);
   });
 });
 

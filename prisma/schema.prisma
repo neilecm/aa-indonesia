@@ -86,15 +86,20 @@ model User {
   locationName     String?
   lat              Float?
   lng              Float?
+  locationLat      Float?
+  locationLng      Float?
+  locationArea     String?
+  locationAddress  String?
 
   // Granular privacy toggles (ALL false/anonymous by default)
-  ghostMode        Boolean @default(true)
-  showWhatsapp     Boolean @default(false)
-  showEmail        Boolean @default(false)
-  showHomeGroup    Boolean @default(false)
-  showSobrietyDate Boolean @default(false)
-  showLanguages    Boolean @default(false)
-  showCountry      Boolean @default(true)
+  ghostMode          Boolean @default(true)
+  showWhatsapp       Boolean @default(false)
+  showEmail          Boolean @default(false)
+  showHomeGroup      Boolean @default(false)
+  showSobrietyDate   Boolean @default(false)
+  showLanguages      Boolean @default(false)
+  showCountry        Boolean @default(true)
+  showLocationArea   Boolean @default(true)
   available12Step    Boolean @default(false)
   availableToSponsor Boolean @default(false)
 

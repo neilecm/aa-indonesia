@@ -7,6 +7,7 @@ import { ScrapWallClient } from "@/components/ScrapWallClient";
 import { SendGratitudeForm } from "@/components/SendGratitudeForm";
 import { WhatsAppLink } from "@/components/Icons";
 import { MediaRenderer } from "@/components/MediaRenderer";
+import { MapPin } from "lucide-react";
 import { MemberAvatar } from "@/components/MemberAvatar";
 import { CountryFlag } from "@/components/CountryFlag";
 
@@ -107,6 +108,15 @@ export default async function MemberProfilePage({
               <div className="flex justify-between gap-4">
                 <dt className="shrink-0 text-[#444746]">Home Group:</dt>
                 <dd className="text-right font-medium text-[#1f1f1f]">{profile.homeGroup}</dd>
+              </div>
+            )}
+            {profile.locationArea && (
+              <div className="flex items-center justify-between gap-4">
+                <dt className="flex shrink-0 items-center gap-1 text-[#444746]">
+                  <MapPin className="h-3.5 w-3.5 text-[#0b57d0]" strokeWidth={1.75} />
+                  <span>Area:</span>
+                </dt>
+                <dd className="text-right font-medium text-[#1f1f1f]">{profile.locationArea}</dd>
               </div>
             )}
             {profile.sobrietyDate && (

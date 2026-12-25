@@ -19,9 +19,10 @@ interface ProfileData {
   sobrietyDate: string | null;
   languages: string | null;
   countryCode: string | null;
-  locationName: string | null;
-  lat: number | null;
-  lng: number | null;
+  locationArea: string | null;
+  locationLat: number | null;
+  locationLng: number | null;
+  locationAddress: string | null;
   ghostMode: boolean;
   showWhatsapp: boolean;
   showEmail: boolean;
@@ -29,6 +30,7 @@ interface ProfileData {
   showSobrietyDate: boolean;
   showLanguages: boolean;
   showCountry: boolean;
+  showLocationArea: boolean;
   available12Step: boolean;
   availableToSponsor: boolean;
 }
@@ -357,16 +359,16 @@ export default function PrivacySettingsPage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold text-[#1f1f1f]">
-                Your Area &amp; Closest Meetings (Private)
+                {t.settings.locationTitle}
               </h2>
               <p className="text-xs text-[#444746]">
-                Your exact pin is never shown to other members or on public pages. It is only used privately to sort the closest in-person meetings on your Community Home.
+                {t.settings.locationPrivacyNote}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {form.lat != null && form.lng != null && (
+              {form.locationLat != null && form.locationLng != null && (
                 <a
-                  href={`https://www.google.com/maps/search/?api=1&query=${form.lat},${form.lng}`}
+                  href={`https://www.google.com/maps/search/?api=1&query=${form.locationLat},${form.locationLng}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-[#0b57d0] hover:bg-slate-100"
@@ -374,39 +376,78 @@ export default function PrivacySettingsPage() {
                   Preview in Google Maps
                 </a>
               )}
-              {(form.locationName || form.lat != null || form.lng != null) && (
+              {(form.locationArea || form.locationAddress || form.locationLat != null || form.locationLng != null) && (
                 <button
                   type="button"
                   data-testid="clear-location-btn"
-                  onClick={() => setForm({ ...form, locationName: null, lat: null, lng: null })}
+                  onClick={() =>
+                    setForm({
+                      ...form,
+                      locationArea: null,
+                      locationAddress: null,
+                      locationLat: null,
+                      locationLng: null,
+                    })
+                  }
                   className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-[#444746] hover:bg-slate-100"
                 >
-                  Clear Location
+                  {t.settings.clearLocationBtn}
                 </button>
               )}
             </div>
           </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700">Your Area / City</label>
-            <input
-              aria-label="Your Area / City"
-              value={form.locationName ?? ""}
-              onChange={(e) => setForm({ ...form, locationName: e.target.value || null })}
-              placeholder='e.g. "South Jakarta", "BSD City", "Canggu, Bali"'
-              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-            />
-          </div>
+
           <MapPinPicker
-            lat={form.lat != null ? String(form.lat) : ""}
-            lng={form.lng != null ? String(form.lng) : ""}
+            lat={form.locationLat != null ? String(form.locationLat) : ""}
+            lng={form.locationLng != null ? String(form.locationLng) : ""}
             onChange={(nextLat, nextLng) => {
               const pLat = nextLat.trim() !== "" && !Number.isNaN(Number(nextLat)) ? Number(nextLat) : null;
               const pLng = nextLng.trim() !== "" && !Number.isNaN(Number(nextLng)) ? Number(nextLng) : null;
-              setForm({ ...form, lat: pLat, lng: pLng });
+              setForm((prev) => (prev ? { ...prev, locationLat: pLat, locationLng: pLng } : prev));
             }}
-            defaultSearch={form.locationName ?? ""}
-            label="Pin Your Location (optional)"
+            onLocationDetails={(details) => {
+              setForm((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      locationAddress: details.address ?? prev.locationAddress,
+                      locationArea: details.area ?? prev.locationArea,
+                    }
+                  : prev
+              );
+            }}
+            defaultSearch={form.locationArea ?? ""}
+            label="Pin Your Location (Private)"
           />
+
+          {form.locationAddress && (
+            <p className="rounded-xl border border-slate-200/80 bg-white px-3 py-2 text-[11px] text-[#444746]">
+              <span className="font-semibold text-[#1f1f1f]">{t.settings.privateAddressLabel}</span>{" "}
+              {form.locationAddress}
+            </p>
+          )}
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700">
+              {t.settings.locationAreaLabel}
+            </label>
+            <input
+              aria-label={t.settings.locationAreaLabel}
+              value={form.locationArea ?? ""}
+              onChange={(e) => setForm({ ...form, locationArea: e.target.value || null })}
+              placeholder={t.settings.locationAreaPlaceholder}
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+            />
+          </div>
+
+          <label className="flex items-center gap-2 text-xs text-slate-700">
+            <input
+              type="checkbox"
+              checked={form.showLocationArea}
+              onChange={(e) => setForm({ ...form, showLocationArea: e.target.checked })}
+            />
+            <span>{t.settings.showLocationAreaLabel}</span>
+          </label>
         </div>
 
         <div className="space-y-3 rounded-2xl border border-slate-200 bg-[#f8fafc] p-4">

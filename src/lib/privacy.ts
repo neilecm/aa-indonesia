@@ -16,12 +16,17 @@ export interface PublicMemberProfile {
   sobrietyDate: string | null;
   languages: string | null;
   countryCode: string | null;
+  locationArea: string | null;
+  locationLat: number | null;
+  locationLng: number | null;
+  locationAddress: string | null;
   showWhatsapp: boolean;
   showEmail: boolean;
   showHomeGroup: boolean;
   showSobrietyDate: boolean;
   showLanguages: boolean;
   showCountry: boolean;
+  showLocationArea: boolean;
   isOwnProfile: boolean;
 }
 
@@ -29,6 +34,8 @@ export interface PublicMemberProfile {
  * Enforces Tradition 11 & 12 anonymity rules.
  * - Unauthenticated or unapproved callers receive null.
  * - Private account email and passwordHash are NEVER returned.
+ * - Exact street address (locationAddress) and coordinates (locationLat, locationLng) are
+ *   NEVER returned to other members — only to the profile owner.
  * - Contact & recovery details are omitted unless the member explicitly enabled their toggle
  *   (or the viewer is viewing their own profile).
  */
@@ -63,12 +70,20 @@ export function sanitizeMemberProfile(
     sobrietyDate: isOwnProfile || member.showSobrietyDate ? decryptText(member.sobrietyDate) : null,
     languages: isOwnProfile || member.showLanguages ? decryptText(member.languages) : null,
     countryCode: isOwnProfile || member.showCountry ? member.countryCode : null,
+    locationArea:
+      isOwnProfile || member.showLocationArea
+        ? member.locationArea ?? member.locationName ?? null
+        : null,
+    locationLat: isOwnProfile ? member.locationLat ?? member.lat ?? null : null,
+    locationLng: isOwnProfile ? member.locationLng ?? member.lng ?? null : null,
+    locationAddress: isOwnProfile ? decryptText(member.locationAddress) : null,
     showWhatsapp: member.showWhatsapp,
     showEmail: member.showEmail,
     showHomeGroup: member.showHomeGroup,
     showSobrietyDate: member.showSobrietyDate,
     showLanguages: member.showLanguages,
     showCountry: member.showCountry,
+    showLocationArea: member.showLocationArea,
     isOwnProfile,
   };
 }

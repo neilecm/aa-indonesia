@@ -3,9 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import {
   loadGoogleMapsWithStatus,
+  reverseGeocodeCoords,
   searchPlaceOrGeocode,
   type GoogleMapInstance,
   type GoogleMapMouseEvent,
+  type GoogleMapsNamespace,
   type GoogleMarkerInstance,
 } from "@/lib/google-maps-loader";
 import { parseLatLngFromInput } from "@/lib/listings";
@@ -21,6 +23,7 @@ export function MapPinPicker({
   lng,
   onChange,
   onLocationNameSelect,
+  onLocationDetails,
   defaultSearch = "",
   label = "Google Maps Location Pin (Search Address or Click Map to Drop Pin)",
 }: {
@@ -28,6 +31,7 @@ export function MapPinPicker({
   lng: string;
   onChange: (nextLat: string, nextLng: string) => void;
   onLocationNameSelect?: (name: string) => void;
+  onLocationDetails?: (details: { address: string | null; area: string | null }) => void;
   defaultSearch?: string;
   label?: string;
 }) {
@@ -40,9 +44,12 @@ export function MapPinPicker({
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<GoogleMapInstance | null>(null);
+  const mapsNamespaceRef = useRef<GoogleMapsNamespace | null>(null);
   const markerRef = useRef<GoogleMarkerInstance | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const onLocationDetailsRef = useRef(onLocationDetails);
+  onLocationDetailsRef.current = onLocationDetails;
 
   const parsedLat = Number(lat);
   const parsedLng = Number(lng);
@@ -69,6 +76,7 @@ export function MapPinPicker({
         return;
       }
       const maps = loaded.maps;
+      mapsNamespaceRef.current = maps;
 
       const center = hasCoords ? { lat: parsedLat, lng: parsedLng } : { lat: -6.2088, lng: 106.8456 };
       const map = new maps.Map(containerRef.current, {
@@ -90,8 +98,10 @@ export function MapPinPicker({
 
       map.addListener("click", (e: GoogleMapMouseEvent) => {
         if (!e.latLng) return;
-        const nextLat = e.latLng.lat().toFixed(6);
-        const nextLng = e.latLng.lng().toFixed(6);
+        const rawLat = e.latLng.lat();
+        const rawLng = e.latLng.lng();
+        const nextLat = rawLat.toFixed(6);
+        const nextLng = rawLng.toFixed(6);
         onChangeRef.current(nextLat, nextLng);
 
         if (markerRef.current) {
@@ -101,6 +111,15 @@ export function MapPinPicker({
             position: e.latLng,
             map,
             draggable: true,
+          });
+        }
+
+        if (onLocationDetailsRef.current) {
+          void reverseGeocodeCoords(maps, rawLat, rawLng).then((details) => {
+            onLocationDetailsRef.current?.({
+              address: details.formattedAddress,
+              area: details.area,
+            });
           });
         }
       });
@@ -160,6 +179,7 @@ export function MapPinPicker({
         setShowMap(true);
         return;
       }
+      mapsNamespaceRef.current = loaded.maps;
       const res = await searchPlaceOrGeocode(loaded.maps, trimmed);
       if (!res.ok || res.results.length === 0) {
         setError(
@@ -172,6 +192,16 @@ export function MapPinPicker({
       setResults(res.results);
       onChange(res.results[0].lat.toFixed(6), res.results[0].lng.toFixed(6));
       onLocationNameSelect?.(res.results[0].displayName);
+      if (onLocationDetails) {
+        void reverseGeocodeCoords(loaded.maps, res.results[0].lat, res.results[0].lng).then(
+          (details) => {
+            onLocationDetails({
+              address: details.formattedAddress ?? res.results[0].displayName,
+              area: details.area,
+            });
+          }
+        );
+      }
       setShowMap(true);
     } finally {
       setSearching(false);
@@ -262,6 +292,16 @@ export function MapPinPicker({
               onClick={() => {
                 onChange(r.lat.toFixed(6), r.lng.toFixed(6));
                 onLocationNameSelect?.(r.displayName);
+                if (onLocationDetails && mapsNamespaceRef.current) {
+                  void reverseGeocodeCoords(mapsNamespaceRef.current, r.lat, r.lng).then(
+                    (details) => {
+                      onLocationDetails({
+                        address: details.formattedAddress ?? r.displayName,
+                        area: details.area,
+                      });
+                    }
+                  );
+                }
                 setShowMap(true);
               }}
               className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-left text-[11px] text-[#444746] hover:border-[#0b57d0] hover:text-[#0b57d0]"

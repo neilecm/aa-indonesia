@@ -47,12 +47,22 @@ function makeUser(overrides: Partial<User> = {}): User {
     homeGroup: "Kemang Saturday",
     sobrietyDate: "2022-01-01",
     languages: "English, Indonesian",
+    countryCode: null,
+    locationName: null,
+    lat: null,
+    lng: null,
+    locationLat: null,
+    locationLng: null,
+    locationArea: null,
+    locationAddress: null,
     ghostMode: true,
     showWhatsapp: false,
     showEmail: false,
     showHomeGroup: false,
     showSobrietyDate: false,
     showLanguages: false,
+    showCountry: true,
+    showLocationArea: true,
     available12Step: false,
     availableToSponsor: false,
     inviteCodeUsed: null,
@@ -97,6 +107,40 @@ describe("Privacy & Anonymity Rules", () => {
     expect(revealed?.whatsapp).toBe("+62 812 1111 2222");
     expect(revealed?.homeGroup).toBe("Kemang Saturday");
     expect(revealed?.contactEmail).toBeNull();
+  });
+
+  it("never exposes exact address or coordinates to other members and gates locationArea by showLocationArea", () => {
+    const member = makeUser({
+      ghostMode: false,
+      locationLat: -6.2764,
+      locationLng: 106.7421,
+      locationAddress: "Jl. Bintaro Utama 3A No. 12",
+      locationArea: "Bintaro",
+      showLocationArea: true,
+    });
+    const other = { id: "u-other", role: "MEMBER" as const, status: "APPROVED" as const };
+
+    const forOther = sanitizeMemberProfile(member, other);
+    expect(forOther?.locationArea).toBe("Bintaro");
+    expect(forOther?.locationAddress).toBeNull();
+    expect(forOther?.locationLat).toBeNull();
+    expect(forOther?.locationLng).toBeNull();
+
+    const hiddenAreaMember = makeUser({
+      ghostMode: false,
+      locationLat: -6.2764,
+      locationLng: 106.7421,
+      locationAddress: "Jl. Bintaro Utama 3A No. 12",
+      locationArea: "Bintaro",
+      showLocationArea: false,
+    });
+    expect(sanitizeMemberProfile(hiddenAreaMember, other)?.locationArea).toBeNull();
+
+    const forSelf = sanitizeMemberProfile(member, member);
+    expect(forSelf?.locationArea).toBe("Bintaro");
+    expect(forSelf?.locationAddress).toBe("Jl. Bintaro Utama 3A No. 12");
+    expect(forSelf?.locationLat).toBe(-6.2764);
+    expect(forSelf?.locationLng).toBe(106.7421);
   });
 });
 

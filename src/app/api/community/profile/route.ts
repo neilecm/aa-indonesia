@@ -4,6 +4,14 @@ import { getApprovedUser } from "@/lib/auth";
 import { sanitizeMemberProfile } from "@/lib/privacy";
 import { encryptText } from "@/lib/crypto";
 
+export async function GET() {
+  const viewer = await getApprovedUser();
+  if (!viewer) {
+    return NextResponse.json({ error: "Approved member login required." }, { status: 401 });
+  }
+  return NextResponse.json({ profile: sanitizeMemberProfile(viewer, viewer) });
+}
+
 export async function PATCH(req: NextRequest) {
   const viewer = await getApprovedUser();
   if (!viewer) {
@@ -24,6 +32,10 @@ export async function PATCH(req: NextRequest) {
       locationName?: string | null;
       lat?: number | null;
       lng?: number | null;
+      locationArea?: string | null;
+      locationAddress?: string | null;
+      locationLat?: number | null;
+      locationLng?: number | null;
       ghostMode?: boolean;
       showWhatsapp?: boolean;
       showEmail?: boolean;
@@ -31,6 +43,7 @@ export async function PATCH(req: NextRequest) {
       showSobrietyDate?: boolean;
       showLanguages?: boolean;
       showCountry?: boolean;
+      showLocationArea?: boolean;
       available12Step?: boolean;
       availableToSponsor?: boolean;
     };
@@ -42,23 +55,35 @@ export async function PATCH(req: NextRequest) {
         ? body.countryCode.trim().toUpperCase().slice(0, 2) || null
         : undefined;
 
-    const normalizedLocationName =
-      body.locationName === undefined
+    const rawAreaInput = body.locationArea !== undefined ? body.locationArea : body.locationName;
+    const normalizedArea =
+      rawAreaInput === undefined
         ? undefined
-        : typeof body.locationName === "string" && body.locationName.trim()
-        ? body.locationName.trim().slice(0, 120)
+        : typeof rawAreaInput === "string" && rawAreaInput.trim()
+        ? rawAreaInput.trim().slice(0, 120)
         : null;
+
+    const rawLatInput = body.locationLat !== undefined ? body.locationLat : body.lat;
     const normalizedLat =
-      body.lat === undefined
+      rawLatInput === undefined
         ? undefined
-        : typeof body.lat === "number" && Number.isFinite(body.lat) && body.lat >= -90 && body.lat <= 90
-        ? body.lat
+        : typeof rawLatInput === "number" && Number.isFinite(rawLatInput) && rawLatInput >= -90 && rawLatInput <= 90
+        ? rawLatInput
         : null;
+
+    const rawLngInput = body.locationLng !== undefined ? body.locationLng : body.lng;
     const normalizedLng =
-      body.lng === undefined
+      rawLngInput === undefined
         ? undefined
-        : typeof body.lng === "number" && Number.isFinite(body.lng) && body.lng >= -180 && body.lng <= 180
-        ? body.lng
+        : typeof rawLngInput === "number" && Number.isFinite(rawLngInput) && rawLngInput >= -180 && rawLngInput <= 180
+        ? rawLngInput
+        : null;
+
+    const normalizedAddress =
+      body.locationAddress === undefined
+        ? undefined
+        : typeof body.locationAddress === "string" && body.locationAddress.trim()
+        ? body.locationAddress.trim().slice(0, 300)
         : null;
 
     const updated = await prisma.user.update({
@@ -86,9 +111,18 @@ export async function PATCH(req: NextRequest) {
           : {}),
         ...(body.languages !== undefined ? { languages: encryptText(body.languages) } : {}),
         ...(normalizedCountry !== undefined ? { countryCode: normalizedCountry } : {}),
-        ...(normalizedLocationName !== undefined ? { locationName: normalizedLocationName } : {}),
-        ...(normalizedLat !== undefined ? { lat: normalizedLat } : {}),
-        ...(normalizedLng !== undefined ? { lng: normalizedLng } : {}),
+        ...(normalizedArea !== undefined
+          ? { locationArea: normalizedArea, locationName: normalizedArea }
+          : {}),
+        ...(normalizedLat !== undefined
+          ? { locationLat: normalizedLat, lat: normalizedLat }
+          : {}),
+        ...(normalizedLng !== undefined
+          ? { locationLng: normalizedLng, lng: normalizedLng }
+          : {}),
+        ...(normalizedAddress !== undefined
+          ? { locationAddress: normalizedAddress ? encryptText(normalizedAddress) : null }
+          : {}),
         ...(typeof body.ghostMode === "boolean" ? { ghostMode: body.ghostMode } : {}),
         ...(typeof body.showWhatsapp === "boolean" ? { showWhatsapp: body.showWhatsapp } : {}),
         ...(typeof body.showEmail === "boolean" ? { showEmail: body.showEmail } : {}),
@@ -98,6 +132,9 @@ export async function PATCH(req: NextRequest) {
           : {}),
         ...(typeof body.showLanguages === "boolean" ? { showLanguages: body.showLanguages } : {}),
         ...(typeof body.showCountry === "boolean" ? { showCountry: body.showCountry } : {}),
+        ...(typeof body.showLocationArea === "boolean"
+          ? { showLocationArea: body.showLocationArea }
+          : {}),
         ...(typeof body.available12Step === "boolean"
           ? { available12Step: body.available12Step }
           : {}),

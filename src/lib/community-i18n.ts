@@ -27,6 +27,7 @@ export interface CommunityDict {
     visibleToMembers: string;
     ghostMode: string;
     homeGroup: string;
+    areaLabel: string;
     stepCalls: string;
     off: string;
     available: string;
@@ -40,6 +41,10 @@ export interface CommunityDict {
     nextZoomMeeting: string;
     fullSchedule: string;
     closestMeetings: string;
+    closestMeetingsTitle: string;
+    nearAreaPrefix: string;
+    basedOnPinnedLocation: string;
+    setLocationLink: string;
     areaPromptPrefix: string;
     areaPromptSuffix: string;
     myScrapbookWall: string;
@@ -103,6 +108,13 @@ export interface CommunityDict {
     availableToSponsorHelper: string;
     registerSponsorLabel: string;
     registerSponsorNote: string;
+    locationTitle: string;
+    locationAreaLabel: string;
+    locationAreaPlaceholder: string;
+    showLocationAreaLabel: string;
+    locationPrivacyNote: string;
+    clearLocationBtn: string;
+    privateAddressLabel: string;
   };
   admin: {
     title: string;
@@ -283,6 +295,7 @@ const EN: CommunityDict = {
     visibleToMembers: "Visible to Members",
     ghostMode: "Ghost Mode",
     homeGroup: "Home Group:",
+    areaLabel: "Area:",
     stepCalls: "12th-Step Calls:",
     off: "Off",
     available: "Available",
@@ -296,6 +309,10 @@ const EN: CommunityDict = {
     nextZoomMeeting: "NEXT ONLINE ZOOM MEETING",
     fullSchedule: "Full Schedule",
     closestMeetings: "Closest In-Person Meetings",
+    closestMeetingsTitle: "Closest Meetings to You",
+    nearAreaPrefix: "Near ",
+    basedOnPinnedLocation: "Based on your pinned location",
+    setLocationLink: "Set your location in Settings →",
     areaPromptPrefix: "Add your area in",
     areaPromptSuffix: "to see the closest in-person meetings to you.",
     myScrapbookWall: "My Scrapbook Wall",
@@ -361,6 +378,15 @@ const EN: CommunityDict = {
       "When checked, you will appear on the Available Sponsors page for approved members.",
     registerSponsorLabel: "Available for sponsorship (open to sponsoring newcomers/members)",
     registerSponsorNote: "You can change this anytime in Settings.",
+    locationTitle: "Location & Nearby Meetings",
+    locationAreaLabel: "Public Area / Neighborhood Label",
+    locationAreaPlaceholder: 'e.g. "Bintaro", "Tangerang Selatan", "Kemang"',
+    showLocationAreaLabel:
+      "Show my general area / neighborhood (e.g., Bintaro) on my profile",
+    locationPrivacyNote:
+      "Your exact street address and map pin are strictly private and only used to calculate distances to nearby meetings. Other members will only ever see your general area label.",
+    clearLocationBtn: "Clear Location",
+    privateAddressLabel: "Private address (only visible to you):",
   },
   admin: {
     title: "Admin & Moderation",
@@ -567,6 +593,7 @@ const ID: CommunityDict = {
     visibleToMembers: "Terlihat oleh Anggota",
     ghostMode: "Mode Hantu",
     homeGroup: "Grup Utama:",
+    areaLabel: "Area:",
     stepCalls: "Panggilan Langkah ke-12:",
     off: "Nonaktif",
     available: "Tersedia",
@@ -580,6 +607,10 @@ const ID: CommunityDict = {
     nextZoomMeeting: "PERTEMUAN ZOOM ONLINE BERIKUTNYA",
     fullSchedule: "Jadwal Lengkap",
     closestMeetings: "Pertemuan Tatap Muka Terdekat",
+    closestMeetingsTitle: "Pertemuan Terdekat dengan Anda",
+    nearAreaPrefix: "Dekat ",
+    basedOnPinnedLocation: "Berdasarkan lokasi pin Anda",
+    setLocationLink: "Atur lokasi Anda di Pengaturan →",
     areaPromptPrefix: "Tambahkan wilayah Anda di",
     areaPromptSuffix: "untuk melihat pertemuan tatap muka terdekat.",
     myScrapbookWall: "Dinding Scrapbook Saya",
@@ -647,6 +678,15 @@ const ID: CommunityDict = {
     registerSponsorLabel:
       "Tersedia menjadi sponsor (terbuka membimbing pendatang baru/anggota)",
     registerSponsorNote: "Anda dapat mengubahnya kapan saja di Pengaturan.",
+    locationTitle: "Lokasi & Pertemuan Terdekat",
+    locationAreaLabel: "Label Area / Lingkungan Publik",
+    locationAreaPlaceholder: 'mis. "Bintaro", "Tangerang Selatan", "Kemang"',
+    showLocationAreaLabel:
+      "Tampilkan area / lingkungan umum saya (mis. Bintaro) di profil saya",
+    locationPrivacyNote:
+      "Alamat jalan lengkap dan pin peta Anda bersifat sangat pribadi dan hanya digunakan untuk menghitung jarak ke pertemuan terdekat. Anggota lain hanya akan melihat label area umum Anda.",
+    clearLocationBtn: "Hapus Lokasi",
+    privateAddressLabel: "Alamat pribadi (hanya terlihat oleh Anda):",
   },
   admin: {
     title: "Admin & Moderasi",

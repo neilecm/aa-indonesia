@@ -29,8 +29,15 @@ export interface GoogleInfoWindowInstance {
   open: (opts: { anchor: GoogleMarkerInstance; map: GoogleMapInstance }) => void;
 }
 
+export interface GoogleAddressComponent {
+  long_name: string;
+  short_name: string;
+  types: string[];
+}
+
 export interface GoogleGeocoderResult {
   formatted_address?: string;
+  address_components?: GoogleAddressComponent[];
   geometry?: { location?: GoogleLatLng };
 }
 
@@ -60,7 +67,10 @@ export interface GoogleMapsNamespace {
   InfoWindow: new () => GoogleInfoWindowInstance;
   LatLngBounds: new () => GoogleLatLngBoundsInstance;
   Geocoder: new () => {
-    geocode: (req: { address: string }) => Promise<{ results: GoogleGeocoderResult[] }>;
+    geocode: (req: {
+      address?: string;
+      location?: { lat: number; lng: number };
+    }) => Promise<{ results: GoogleGeocoderResult[] }>;
   };
   places?: {
     Place?: {
@@ -239,5 +249,48 @@ export async function searchPlaceOrGeocode(
       };
     }
     return { ok: false, results: [], error: msg || "Address lookup failed." };
+  }
+}
+
+export function extractAreaFromAddressComponents(
+  components?: GoogleAddressComponent[]
+): string | null {
+  if (!components || components.length === 0) return null;
+  const preferredTypes = [
+    "sublocality_level_2",
+    "sublocality_level_1",
+    "sublocality",
+    "neighborhood",
+    "locality",
+    "administrative_area_level_2",
+    "administrative_area_level_1",
+  ];
+  for (const type of preferredTypes) {
+    const match = components.find((c) => c.types.includes(type));
+    if (match?.long_name) {
+      return match.long_name
+        .replace(/^(Kecamatan|Kec\.|Kota|Kabupaten)\s+/i, "")
+        .trim() || match.long_name;
+    }
+  }
+  return null;
+}
+
+export async function reverseGeocodeCoords(
+  maps: GoogleMapsNamespace,
+  lat: number,
+  lng: number
+): Promise<{ formattedAddress: string | null; area: string | null }> {
+  try {
+    const geocoder = new maps.Geocoder();
+    const { results } = await geocoder.geocode({ location: { lat, lng } });
+    const first = results?.[0];
+    if (!first) return { formattedAddress: null, area: null };
+    return {
+      formattedAddress: first.formatted_address ?? null,
+      area: extractAreaFromAddressComponents(first.address_components),
+    };
+  } catch {
+    return { formattedAddress: null, area: null };
   }
 }

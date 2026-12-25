@@ -16,6 +16,7 @@ import { getCommunityDict } from "@/lib/community-i18n";
 import { getServerLocale } from "@/lib/server-locale";
 import { normalizeZoomJoinUrl } from "@/lib/zoom";
 import { distanceKm } from "@/lib/listings";
+import { MapPin } from "lucide-react";
 import {
   BookOpen,
   Calendar,
@@ -83,13 +84,17 @@ export default async function CommunityHomePage() {
     .filter((m) => normalizeZoomJoinUrl(m.zoomUrl, m.zoomMeetingId) !== null)
     .sort((a, b) => minutesUntilMeeting(a) - minutesUntilMeeting(b))[0];
 
+  const memberLat = user.locationLat ?? user.lat;
+  const memberLng = user.locationLng ?? user.lng;
+  const memberArea = user.locationArea ?? user.locationName;
+
   const closestMeetings =
-    user.lat != null && user.lng != null
+    memberLat != null && memberLng != null
       ? activeMeetings
           .filter((m) => m.lat != null && m.lng != null)
           .map((m) => ({
             ...m,
-            distanceKm: distanceKm(user.lat!, user.lng!, m.lat!, m.lng!),
+            distanceKm: distanceKm(memberLat, memberLng, m.lat!, m.lng!),
           }))
           .sort((a, b) => a.distanceKm - b.distanceKm)
           .slice(0, 5)
@@ -161,6 +166,15 @@ export default async function CommunityHomePage() {
                 {user.showHomeGroup && decryptedHomeGroup ? decryptedHomeGroup : locale === "id" ? "Tersembunyi" : "Hidden"}
               </dd>
             </div>
+            {user.showLocationArea && memberArea && (
+              <div className="flex items-center justify-between gap-2">
+                <dt className="flex items-center gap-1 text-[#444746]">
+                  <MapPin className="h-3.5 w-3.5 text-[#0b57d0]" strokeWidth={1.75} />
+                  <span>{dict.home.areaLabel}</span>
+                </dt>
+                <dd className="font-medium text-[#1f1f1f]">{memberArea}</dd>
+              </div>
+            )}
             <div className="flex justify-between">
               <dt className="text-[#444746]">{dict.home.stepCalls}</dt>
               <dd className="font-medium text-[#1f1f1f]">
@@ -229,16 +243,17 @@ export default async function CommunityHomePage() {
 
       {/* Main Wall, Tag Approvals & Gratitude Column */}
       <div className="min-w-0 space-y-6 lg:col-span-2">
-        {(user.lat == null || user.lng == null) && (
-          <div className="rounded-2xl border border-slate-200/80 bg-white px-4 py-3 text-xs text-[#444746]">
-            {dict.home.areaPromptPrefix}{" "}
+        {(memberLat == null || memberLng == null) && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 text-xs text-[#444746]">
+            <span>
+              {dict.home.areaPromptPrefix} {dict.home.areaPromptSuffix}
+            </span>
             <Link href="/community/settings" className="font-semibold text-[#0b57d0] hover:underline">
-              {dict.home.customizeProfile}
-            </Link>{" "}
-            {dict.home.areaPromptSuffix}
+              {dict.home.setLocationLink}
+            </Link>
           </div>
         )}
-        {user.lat != null && user.lng != null && (
+        {memberLat != null && memberLng != null && (
           <section
             data-testid="closest-meetings-card"
             className="rounded-3xl border border-slate-200/80 bg-white p-6"
@@ -246,14 +261,16 @@ export default async function CommunityHomePage() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-semibold text-[#1f1f1f]">
-                  Closest Meetings to You
+                  {dict.home.closestMeetingsTitle}
                 </h2>
                 <p className="text-xs text-[#444746]">
-                  {user.locationName ? `Near ${user.locationName}` : "Based on your pinned location"}
+                  {memberArea
+                    ? `${dict.home.nearAreaPrefix}${memberArea}`
+                    : dict.home.basedOnPinnedLocation}
                 </p>
               </div>
               <Link href="/en/meetings" className="text-xs font-semibold text-[#0b57d0] hover:underline">
-                Full Schedule →
+                {dict.home.fullSchedule} →
               </Link>
             </div>
             {closestMeetings.length === 0 ? (

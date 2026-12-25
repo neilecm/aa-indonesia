@@ -777,7 +777,12 @@ export function MeetingManagerClient({
         </div>
       )}
 
-      {activeTab === "venuePhotos" && <VenuePhotoManager />}
+      {activeTab === "venuePhotos" && (
+        <VenuePhotoManager
+          meetings={meetings}
+          onRefresh={() => router.refresh()}
+        />
+      )}
 
       {activeTab === "contacts" && (
         <AdminContactsManager contacts={contacts} onRefresh={() => router.refresh()} />

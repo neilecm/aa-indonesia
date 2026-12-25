@@ -152,6 +152,11 @@ export interface CommunityDict {
     noPhotos: string;
     viewAllPhotos: string;
     close: string;
+    meetingMediaTitle: string;
+    meetingMediaSubtitle: string;
+    filterAll: string;
+    filterKoi: string;
+    noMeetingMedia: string;
   };
   members: {
     title: string;
@@ -422,7 +427,7 @@ const EN: CommunityDict = {
     tabMeetings: "Meetings",
     tabContacts: "Contacts",
     tabHometowns: "Hometowns & Log",
-    tabVenuePhotos: "KOI Kemang Photos",
+    tabVenuePhotos: "Media",
     addMeeting: "+ Add New Meeting",
     allActiveMeetings: "All Active Meetings",
   },
@@ -443,6 +448,12 @@ const EN: CommunityDict = {
     noPhotos: "No venue photos yet. Upload photos to display the KOI Kemang album.",
     viewAllPhotos: "View all photos",
     close: "Close",
+    meetingMediaTitle: "All Meeting Photos & Videos",
+    meetingMediaSubtitle:
+      "View and remove flyers or videos attached to any in-person, hybrid, or Zoom meeting.",
+    filterAll: "All Media",
+    filterKoi: "KOI Kemang Album",
+    noMeetingMedia: "No photos or videos attached to individual meetings yet.",
   },
   members: {
     title: "Fellowship Directory",
@@ -741,7 +752,7 @@ const ID: CommunityDict = {
     tabMeetings: "Pertemuan",
     tabContacts: "Kontak",
     tabHometowns: "Kota Asal & Log",
-    tabVenuePhotos: "Foto KOI Kemang",
+    tabVenuePhotos: "Media",
     addMeeting: "+ Tambah Pertemuan Baru",
     allActiveMeetings: "Semua Pertemuan Aktif",
   },
@@ -762,6 +773,12 @@ const ID: CommunityDict = {
     noPhotos: "Belum ada foto lokasi. Unggah foto untuk menampilkan album KOI Kemang.",
     viewAllPhotos: "Lihat semua foto",
     close: "Tutup",
+    meetingMediaTitle: "Semua Foto & Video Pertemuan",
+    meetingMediaSubtitle:
+      "Lihat dan hapus poster atau video yang terlampir pada pertemuan tatap muka, hibrida, maupun Zoom.",
+    filterAll: "Semua Media",
+    filterKoi: "Album KOI Kemang",
+    noMeetingMedia: "Belum ada foto atau video yang terlampir pada pertemuan mana pun.",
   },
   members: {
     title: "Direktori Persekutuan",

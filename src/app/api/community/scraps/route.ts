@@ -52,12 +52,15 @@ export async function POST(req: NextRequest) {
     });
 
     const mediaUrl = resolved.imageUrl || resolved.videoUrl || resolved.youtubeUrl;
-    if (mediaUrl && body.taggedUserIds?.length) {
+    const explicitTagIds = Array.isArray(body.taggedUserIds)
+      ? body.taggedUserIds.filter((id): id is string => typeof id === "string" && id.trim().length > 0)
+      : [];
+    if (mediaUrl && explicitTagIds.length > 0) {
       await createMediaTagsForUpload({
         targetType: "SCRAP",
         targetId: scrap.id,
         mediaUrl,
-        taggedUserIds: body.taggedUserIds,
+        taggedUserIds: explicitTagIds,
         taggedById: author.id,
       });
     }

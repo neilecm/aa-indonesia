@@ -81,6 +81,19 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
         author: { select: { id: true, displayName: true } },
       },
     });
+    if (body.removeMedia === true) {
+      await prisma.mediaTag.deleteMany({ where: { targetType: "SCRAP", targetId: id } });
+    } else if (hasMediaChange) {
+      const nextMediaUrl = nextMedia.imageUrl || nextMedia.videoUrl || nextMedia.youtubeUrl;
+      if (nextMediaUrl) {
+        await prisma.mediaTag.updateMany({
+          where: { targetType: "SCRAP", targetId: id },
+          data: { mediaUrl: nextMediaUrl },
+        });
+      } else {
+        await prisma.mediaTag.deleteMany({ where: { targetType: "SCRAP", targetId: id } });
+      }
+    }
     await kademliaPutRecord(`scrap:${updated.id}`, updated).catch(() => {});
     return NextResponse.json({ scrap: updated });
   } catch (err) {

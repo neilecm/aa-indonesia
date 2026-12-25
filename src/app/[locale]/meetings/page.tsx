@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getApprovedUser } from "@/lib/auth";
 import { getDictionaries, normalizeLocale } from "@/lib/i18n";
 import { publicListingWhere } from "@/lib/listings";
+import { getVenuePhotos } from "@/lib/venue-photos";
 import { MeetingsExplorer } from "@/components/MeetingsExplorer";
 
 export const dynamic = "force-dynamic";
@@ -19,12 +20,15 @@ export default async function MeetingsPage({
   const locale = normalizeLocale(rawLocale);
   const t = getDictionaries(locale);
 
-  const meetings = await prisma.meeting.findMany({
-    where: publicListingWhere(),
-    orderBy: [{ dayOfWeek: "asc" }, { time24: "asc" }],
-  });
+  const [meetings, koiVenuePhotos, user] = await Promise.all([
+    prisma.meeting.findMany({
+      where: publicListingWhere(),
+      orderBy: [{ dayOfWeek: "asc" }, { time24: "asc" }],
+    }),
+    getVenuePhotos(),
+    getApprovedUser(),
+  ]);
 
-  const user = await getApprovedUser();
   const canManage = user?.role === "ADMIN" || user?.role === "SECRETARY";
 
   return (
@@ -55,6 +59,7 @@ export default async function MeetingsPage({
 
       <MeetingsExplorer
         meetings={meetings}
+        koiVenuePhotos={koiVenuePhotos}
         locale={locale}
         initialCity={city || "all"}
         initialMeetingId={meeting}

@@ -10,6 +10,7 @@ import { JoinZoomButton } from "./JoinZoomButton";
 import { LanguageSelector } from "./LanguageSelector";
 import { useLanguage } from "./LanguageProvider";
 import { MapPinPicker } from "./MapPinPicker";
+import { VenuePhotoManager } from "./VenuePhotoManager";
 import {
   MediaAttachmentFields,
   type UploadedMediaResult,
@@ -108,7 +109,9 @@ export function MeetingManagerClient({
   teamsApiConfigured?: boolean;
 }) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<"meetings" | "contacts" | "hometowns">("meetings");
+  const [activeTab, setActiveTab] = useState<"meetings" | "contacts" | "hometowns" | "venuePhotos">(
+    "meetings"
+  );
   const [showMeetingForm, setShowMeetingForm] = useState(false);
   const [showAuditLog, setShowAuditLog] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -339,6 +342,7 @@ export function MeetingManagerClient({
             ["meetings", `${t.meetingsDash.tabMeetings} (${meetings.length})`],
             ["contacts", `${t.meetingsDash.tabContacts} (${contacts.length})`],
             ["hometowns", t.meetingsDash.tabHometowns],
+            ["venuePhotos", t.meetingsDash.tabVenuePhotos],
           ] as const
         ).map(([tabKey, tabLabel]) => (
           <button
@@ -732,6 +736,8 @@ export function MeetingManagerClient({
           </section>
         </div>
       )}
+
+      {activeTab === "venuePhotos" && <VenuePhotoManager />}
 
       {activeTab === "contacts" && (
         <AdminContactsManager contacts={contacts} onRefresh={() => router.refresh()} />

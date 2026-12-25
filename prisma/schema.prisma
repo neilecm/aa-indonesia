@@ -577,3 +577,16 @@ model GratitudeEntry {
   @@index([userId, dateKey])
   @@index([userId])
 }
+
+model VenuePhoto {
+  id        String   @id @default(cuid())
+  venueSlug String   @default("koi-kemang")
+  url       String
+  caption   String?
+  isCover   Boolean  @default(false)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([venueSlug, sortOrder])
+}

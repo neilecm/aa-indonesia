@@ -13,13 +13,17 @@ export async function GET(
   const viewer = await getApprovedUser();
 
   if (!viewer) {
-    const [publicMeeting, albumOrTag, scrapMedia] = await Promise.all([
+    const [publicMeeting, publicVenuePhoto, albumOrTag, scrapMedia] = await Promise.all([
       prisma.meeting.findFirst({
         where: {
           isActive: true,
           isHiddenByReport: false,
           OR: [{ imageUrl: mediaUrl }, { videoUrl: mediaUrl }],
         },
+        select: { id: true },
+      }),
+      prisma.venuePhoto.findFirst({
+        where: { url: mediaUrl },
         select: { id: true },
       }),
       prisma.albumPhoto.findFirst({
@@ -32,7 +36,7 @@ export async function GET(
       }),
     ]);
 
-    if (!publicMeeting || albumOrTag || scrapMedia) {
+    if ((!publicMeeting && !publicVenuePhoto) || albumOrTag || scrapMedia) {
       return NextResponse.json(
         { error: "Registered member authentication required to view media." },
         { status: 401 }

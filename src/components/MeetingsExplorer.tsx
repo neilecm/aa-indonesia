@@ -18,6 +18,8 @@ import {
   formatMeetingWhatsAppText,
 } from "@/lib/whatsapp";
 import { extractPhonesFromText, normalizeZoomJoinUrl } from "@/lib/zoom";
+import { VenuePhotoGallery } from "./VenuePhotoGallery";
+import type { VenuePhotoItem } from "@/lib/venue-photos";
 import {
   AlertCircle,
   ArrowUpRight,
@@ -84,12 +86,14 @@ function formatCityLabel(city: string): string {
 
 export function MeetingsExplorer({
   meetings,
+  koiVenuePhotos,
   locale,
   initialCity = "all",
   initialMeetingId,
   canManage = false,
 }: {
   meetings: MeetingRow[];
+  koiVenuePhotos?: VenuePhotoItem[];
   locale: Locale;
   initialCity?: string;
   initialMeetingId?: string;
@@ -641,20 +645,31 @@ export function MeetingsExplorer({
           className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white"
         >
           <div className="grid gap-0 lg:grid-cols-12">
-            <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1.5 lg:col-span-5 lg:grid-cols-1">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/venues/koi-kemang-1.webp"
-                alt="KOI Kemang in South Jakarta — Saturday A.A. meeting venue"
-                className="h-44 w-full rounded-2xl object-cover sm:h-56"
-              />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/venues/koi-kemang-2.webp"
-                alt="Inside KOI Kemang dining and upstairs meeting access in South Jakarta"
-                className="h-44 w-full rounded-2xl object-cover sm:h-48"
-              />
-            </div>
+            <VenuePhotoGallery
+              photos={
+                koiVenuePhotos && koiVenuePhotos.length > 0
+                  ? koiVenuePhotos
+                  : [
+                      {
+                        id: "koi-default-1",
+                        venueSlug: "koi-kemang",
+                        url: "/venues/koi-kemang-1.webp",
+                        caption: "KOI Kemang in South Jakarta — Saturday A.A. meeting venue",
+                        isCover: true,
+                        sortOrder: 0,
+                      },
+                      {
+                        id: "koi-default-2",
+                        venueSlug: "koi-kemang",
+                        url: "/venues/koi-kemang-2.webp",
+                        caption: "Inside KOI Kemang dining and upstairs meeting access in South Jakarta",
+                        isCover: false,
+                        sortOrder: 1,
+                      },
+                    ]
+              }
+              locale={locale}
+            />
 
             <div className="flex flex-col justify-between p-5 sm:p-8 lg:col-span-7">
               <div className="space-y-3">

@@ -132,8 +132,26 @@ export interface CommunityDict {
     tabMeetings: string;
     tabContacts: string;
     tabHometowns: string;
+    tabVenuePhotos: string;
     addMeeting: string;
     allActiveMeetings: string;
+  };
+  venuePhotos: {
+    title: string;
+    subtitle: string;
+    uploadPhotos: string;
+    uploading: string;
+    coverBadge: string;
+    setAsCover: string;
+    captionPlaceholder: string;
+    saveCaption: string;
+    saved: string;
+    deletePhoto: string;
+    moveUp: string;
+    moveDown: string;
+    noPhotos: string;
+    viewAllPhotos: string;
+    close: string;
   };
   members: {
     title: string;
@@ -404,8 +422,27 @@ const EN: CommunityDict = {
     tabMeetings: "Meetings",
     tabContacts: "Contacts",
     tabHometowns: "Hometowns & Log",
+    tabVenuePhotos: "KOI Kemang Photos",
     addMeeting: "+ Add New Meeting",
     allActiveMeetings: "All Active Meetings",
+  },
+  venuePhotos: {
+    title: "KOI Kemang Venue Photo Album",
+    subtitle:
+      "Upload multiple venue photos, pick the main cover photo shown on the Meetings page, edit captions, and reorder.",
+    uploadPhotos: "Upload Photos",
+    uploading: "Uploading...",
+    coverBadge: "Cover",
+    setAsCover: "Set as cover",
+    captionPlaceholder: "Optional caption (e.g. 2nd floor meeting room)",
+    saveCaption: "Save",
+    saved: "Saved",
+    deletePhoto: "Delete",
+    moveUp: "Move up",
+    moveDown: "Move down",
+    noPhotos: "No venue photos yet. Upload photos to display the KOI Kemang album.",
+    viewAllPhotos: "View all photos",
+    close: "Close",
   },
   members: {
     title: "Fellowship Directory",
@@ -704,8 +741,27 @@ const ID: CommunityDict = {
     tabMeetings: "Pertemuan",
     tabContacts: "Kontak",
     tabHometowns: "Kota Asal & Log",
+    tabVenuePhotos: "Foto KOI Kemang",
     addMeeting: "+ Tambah Pertemuan Baru",
     allActiveMeetings: "Semua Pertemuan Aktif",
+  },
+  venuePhotos: {
+    title: "Album Foto Lokasi KOI Kemang",
+    subtitle:
+      "Unggah beberapa foto lokasi, pilih foto sampul utama di halaman Pertemuan, ubah keterangan, dan atur urutan.",
+    uploadPhotos: "Unggah Foto",
+    uploading: "Mengunggah...",
+    coverBadge: "Sampul",
+    setAsCover: "Jadikan sampul",
+    captionPlaceholder: "Keterangan opsional (mis. Ruang pertemuan lantai 2)",
+    saveCaption: "Simpan",
+    saved: "Tersimpan",
+    deletePhoto: "Hapus",
+    moveUp: "Naik",
+    moveDown: "Turun",
+    noPhotos: "Belum ada foto lokasi. Unggah foto untuk menampilkan album KOI Kemang.",
+    viewAllPhotos: "Lihat semua foto",
+    close: "Tutup",
   },
   members: {
     title: "Direktori Persekutuan",

@@ -88,6 +88,8 @@ export interface CommunityDict {
     homeGroupLabel: string;
     languagesLabel: string;
     viewProfile: string;
+    searchPlaceholder: string;
+    noMatch: string;
     emptyTitle: string;
     emptyBody: string;
     emptyBodyPrefix: string;
@@ -343,6 +345,8 @@ const EN: CommunityDict = {
     homeGroupLabel: "Home Group:",
     languagesLabel: "Languages:",
     viewProfile: "View profile →",
+    searchPlaceholder: "Search sponsors by name, language, or home group...",
+    noMatch: "No sponsors match your search.",
     emptyTitle: "No members are marked as available to sponsor yet.",
     emptyBody: "Members can opt in under Settings, or an Admin can toggle availability in the Admin panel.",
     emptyBodyPrefix: "Members can opt in under ",
@@ -625,6 +629,8 @@ const ID: CommunityDict = {
     homeGroupLabel: "Grup Utama:",
     languagesLabel: "Bahasa:",
     viewProfile: "Lihat profil →",
+    searchPlaceholder: "Cari sponsor berdasarkan nama, bahasa, atau home group...",
+    noMatch: "Tidak ada sponsor yang cocok dengan pencarian Anda.",
     emptyTitle: "Belum ada anggota yang ditandai tersedia sebagai sponsor.",
     emptyBody: "Anggota dapat mengaktifkannya di Pengaturan, atau Admin dapat mengaturnya di Panel Admin.",
     emptyBodyPrefix: "Anggota dapat mengaktifkannya di ",

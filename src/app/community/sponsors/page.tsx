@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Users } from "lucide-react";
+import { Search, Users, X } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { MemberAvatar } from "@/components/MemberAvatar";
-import { CountryFlag } from "@/components/CountryFlag";
+import { COUNTRY_OPTIONS, CountryFlag } from "@/components/CountryFlag";
 
 interface SponsorCardData {
   id: string;
@@ -27,6 +27,7 @@ export default function CommunitySponsorsPage() {
   const { t } = useLanguage();
   const [sponsors, setSponsors] = useState<SponsorCardData[]>([]);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
 
   useEffect(() => {
     fetch("/api/community/sponsors").then(async (res) => {
@@ -42,6 +43,27 @@ export default function CommunitySponsorsPage() {
     });
   }, [router]);
 
+  const filteredSponsors = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return sponsors;
+
+    return sponsors.filter((s) => {
+      const countryName = s.countryCode
+        ? COUNTRY_OPTIONS.find((c) => c.code === s.countryCode?.toUpperCase())?.name ?? ""
+        : "";
+      const haystack = [
+        s.displayName,
+        s.homeGroup ?? "",
+        s.languages.join(" "),
+        s.countryCode ?? "",
+        countryName,
+      ]
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [sponsors, search]);
+
   const renderCardContent = (s: SponsorCardData) => (
     <>
       <div>
@@ -52,7 +74,7 @@ export default function CommunitySponsorsPage() {
               avatarUrl={s.avatarUrl}
               size="sm"
             />
-            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <div className="flex min-w-0 items-center gap-1.5">
               <span className="truncate text-sm font-bold text-[#1f1f1f] group-hover:text-[#0b57d0]">
                 {s.displayName}
               </span>
@@ -141,26 +163,53 @@ export default function CommunitySponsorsPage() {
             </p>
           </div>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {sponsors.map((s) =>
-              s.memberId ? (
-                <Link
-                  key={s.id}
-                  href={`/community/members/${s.memberId}`}
-                  className="group flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 text-xs transition hover:border-[#0b57d0]/50 hover:bg-[#f8faff]"
+          <>
+            <div className="relative mb-4 w-full sm:max-w-sm">
+              <Search className="pointer-events-none absolute left-3 top-2 h-4 w-4 text-slate-400" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t.sponsors.searchPlaceholder}
+                className="w-full rounded-lg border border-slate-200 bg-[#f8f9fa] py-1.5 pl-9 pr-8 text-xs text-[#1f1f1f] outline-none focus:border-[#0b57d0]"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  aria-label="Clear search"
+                  className="absolute right-2 top-1.5 rounded p-0.5 text-slate-400 hover:bg-slate-200/70 hover:text-[#1f1f1f]"
                 >
-                  {renderCardContent(s)}
-                </Link>
-              ) : (
-                <div
-                  key={s.id}
-                  className="flex flex-col justify-between rounded-xl border border-slate-200 bg-[#f8f9fa] p-4 text-xs"
-                >
-                  {renderCardContent(s)}
-                </div>
-              )
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+
+            {filteredSponsors.length === 0 ? (
+              <p className="py-6 text-center text-xs text-[#444746]">{t.sponsors.noMatch}</p>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {filteredSponsors.map((s) =>
+                  s.memberId ? (
+                    <Link
+                      key={s.id}
+                      href={`/community/members/${s.memberId}`}
+                      className="group flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 text-xs transition hover:border-[#0b57d0]/50 hover:bg-[#f8faff]"
+                    >
+                      {renderCardContent(s)}
+                    </Link>
+                  ) : (
+                    <div
+                      key={s.id}
+                      className="flex flex-col justify-between rounded-xl border border-slate-200 bg-[#f8f9fa] p-4 text-xs"
+                    >
+                      {renderCardContent(s)}
+                    </div>
+                  )
+                )}
+              </div>
             )}
-          </div>
+          </>
         )}
       </section>
     </div>

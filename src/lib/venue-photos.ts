@@ -86,7 +86,15 @@ export const DEFAULT_KOI_PHOTOS = [
   },
 ];
 
+const SEEDED_SETTING_KEY = `VENUE_SEEDED_${KOI_KEMANG_SLUG}`;
+
 export async function ensureKoiKemangPhotosSeeded(): Promise<void> {
+  const alreadySeeded = await prisma.siteSetting.findUnique({
+    where: { key: SEEDED_SETTING_KEY },
+    select: { key: true },
+  });
+  if (alreadySeeded) return;
+
   const existing = await prisma.venuePhoto.findMany({
     where: { venueSlug: KOI_KEMANG_SLUG },
     select: { url: true, isCover: true },
@@ -96,16 +104,22 @@ export async function ensureKoiKemangPhotosSeeded(): Promise<void> {
   const hasCover = existing.some((e) => e.isCover);
 
   const missing = DEFAULT_KOI_PHOTOS.filter((p) => !existingUrls.has(p.url));
-  if (missing.length === 0) return;
+  if (missing.length > 0) {
+    await prisma.venuePhoto.createMany({
+      data: missing.map((p) => ({
+        venueSlug: KOI_KEMANG_SLUG,
+        url: p.url,
+        caption: p.caption,
+        isCover: !hasCover && p.isCover,
+        sortOrder: p.sortOrder,
+      })),
+    });
+  }
 
-  await prisma.venuePhoto.createMany({
-    data: missing.map((p) => ({
-      venueSlug: KOI_KEMANG_SLUG,
-      url: p.url,
-      caption: p.caption,
-      isCover: !hasCover && p.isCover,
-      sortOrder: p.sortOrder,
-    })),
+  await prisma.siteSetting.upsert({
+    where: { key: SEEDED_SETTING_KEY },
+    update: { value: "1" },
+    create: { key: SEEDED_SETTING_KEY, value: "1" },
   });
 }
 

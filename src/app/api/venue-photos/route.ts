@@ -8,7 +8,10 @@ export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
   const venueSlug = req.nextUrl.searchParams.get("venue")?.trim() || KOI_KEMANG_SLUG;
   const photos = await getVenuePhotos(venueSlug);
-  return NextResponse.json({ photos });
+  return NextResponse.json(
+    { photos },
+    { headers: { "Cache-Control": "no-store, must-revalidate" } }
+  );
 }
 
 export async function POST(req: NextRequest) {

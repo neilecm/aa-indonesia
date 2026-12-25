@@ -10,13 +10,22 @@ export function VenuePhotoManager() {
   const [photos, setPhotos] = useState<VenuePhotoItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState("");
   const [captions, setCaptions] = useState<Record<string, string>>({});
   const [savedCaptionId, setSavedCaptionId] = useState<string | null>(null);
 
   const loadPhotos = useCallback(async () => {
-    const res = await fetch("/api/venue-photos?venue=koi-kemang");
-    if (res.ok) {
+    try {
+      const res = await fetch("/api/venue-photos?venue=koi-kemang", {
+        cache: "no-store",
+        credentials: "include",
+      });
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as { error?: string };
+        setStatusMsg(errData.error || `Failed to load venue photos (${res.status}).`);
+        return;
+      }
       const data = (await res.json()) as { photos?: VenuePhotoItem[] };
       const list = data.photos ?? [];
       setPhotos(list);
@@ -25,8 +34,11 @@ export function VenuePhotoManager() {
         map[p.id] = p.caption ?? "";
       }
       setCaptions(map);
+    } catch {
+      setStatusMsg("Network error loading venue photos.");
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -43,21 +55,30 @@ export function VenuePhotoManager() {
         fd.append("file", file);
         const uploadRes = await fetch("/api/community/upload", {
           method: "POST",
+          credentials: "include",
           body: fd,
         });
-        const uploadData = (await uploadRes.json()) as { url?: string; error?: string };
+        const uploadData = (await uploadRes.json().catch(() => ({}))) as {
+          url?: string;
+          error?: string;
+        };
         if (!uploadRes.ok || !uploadData.url) {
           setStatusMsg(uploadData.error || "Upload failed.");
           continue;
         }
-        await fetch("/api/venue-photos", {
+        const saveRes = await fetch("/api/venue-photos", {
           method: "POST",
+          credentials: "include",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             venueSlug: "koi-kemang",
             url: uploadData.url,
           }),
         });
+        if (!saveRes.ok) {
+          const errData = (await saveRes.json().catch(() => ({}))) as { error?: string };
+          setStatusMsg(errData.error || "Failed to save uploaded photo.");
+        }
       }
       await loadPhotos();
     } finally {
@@ -67,24 +88,46 @@ export function VenuePhotoManager() {
 
   async function setAsCover(id: string) {
     setStatusMsg("");
-    await fetch(`/api/venue-photos/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ isCover: true }),
-    });
-    await loadPhotos();
+    setBusyId(id);
+    try {
+      const res = await fetch(`/api/venue-photos/${id}`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isCover: true }),
+      });
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as { error?: string };
+        setStatusMsg(errData.error || `Failed to set cover (${res.status}).`);
+        return;
+      }
+      await loadPhotos();
+    } finally {
+      setBusyId(null);
+    }
   }
 
   async function saveCaption(id: string) {
     setStatusMsg("");
-    await fetch(`/api/venue-photos/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ caption: captions[id] ?? "" }),
-    });
-    setSavedCaptionId(id);
-    setTimeout(() => setSavedCaptionId((cur) => (cur === id ? null : cur)), 2000);
-    await loadPhotos();
+    setBusyId(id);
+    try {
+      const res = await fetch(`/api/venue-photos/${id}`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ caption: captions[id] ?? "" }),
+      });
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as { error?: string };
+        setStatusMsg(errData.error || `Failed to save caption (${res.status}).`);
+        return;
+      }
+      setSavedCaptionId(id);
+      setTimeout(() => setSavedCaptionId((cur) => (cur === id ? null : cur)), 2000);
+      await loadPhotos();
+    } finally {
+      setBusyId(null);
+    }
   }
 
   async function movePhoto(index: number, direction: -1 | 1) {
@@ -92,29 +135,57 @@ export function VenuePhotoManager() {
     if (targetIdx < 0 || targetIdx >= photos.length) return;
     const a = photos[index];
     const b = photos[targetIdx];
-    await Promise.all([
-      fetch(`/api/venue-photos/${a.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sortOrder: b.sortOrder }),
-      }),
-      fetch(`/api/venue-photos/${b.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sortOrder: a.sortOrder }),
-      }),
-    ]);
-    await loadPhotos();
+    setStatusMsg("");
+    setBusyId(a.id);
+    try {
+      const [r1, r2] = await Promise.all([
+        fetch(`/api/venue-photos/${a.id}`, {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sortOrder: b.sortOrder }),
+        }),
+        fetch(`/api/venue-photos/${b.id}`, {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sortOrder: a.sortOrder }),
+        }),
+      ]);
+      if (!r1.ok || !r2.ok) {
+        setStatusMsg("Failed to reorder photos.");
+        return;
+      }
+      await loadPhotos();
+    } finally {
+      setBusyId(null);
+    }
   }
 
   async function deletePhoto(id: string) {
     setStatusMsg("");
-    await fetch(`/api/venue-photos/${id}`, { method: "DELETE" });
-    await loadPhotos();
+    setBusyId(id);
+    try {
+      const res = await fetch(`/api/venue-photos/${id}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as { error?: string };
+        setStatusMsg(errData.error || `Failed to delete photo (${res.status}).`);
+        return;
+      }
+      setPhotos((prev) => prev.filter((p) => p.id !== id));
+      await loadPhotos();
+    } catch {
+      setStatusMsg("Network error deleting photo.");
+    } finally {
+      setBusyId(null);
+    }
   }
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+    <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-bold text-[#1f1f1f]">{t.venuePhotos.title}</h2>
@@ -137,7 +208,11 @@ export function VenuePhotoManager() {
         </label>
       </div>
 
-      {statusMsg && <p className="text-xs text-rose-600">{statusMsg}</p>}
+      {statusMsg && (
+        <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+          {statusMsg}
+        </p>
+      )}
 
       {loading ? (
         <p className="py-6 text-center text-xs text-[#444746]">Loading...</p>
@@ -178,8 +253,9 @@ export function VenuePhotoManager() {
                   />
                   <button
                     type="button"
+                    disabled={busyId === photo.id}
                     onClick={() => void saveCaption(photo.id)}
-                    className="inline-flex w-fit shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#1f1f1f] hover:border-[#0b57d0]"
+                    className="inline-flex w-fit shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#1f1f1f] hover:border-[#0b57d0] disabled:opacity-50"
                   >
                     {savedCaptionId === photo.id ? (
                       <>
@@ -198,8 +274,9 @@ export function VenuePhotoManager() {
                   {!photo.isCover && (
                     <button
                       type="button"
+                      disabled={busyId === photo.id}
                       onClick={() => void setAsCover(photo.id)}
-                      className="inline-flex w-fit items-center gap-1 rounded-lg bg-[#e8f0fe] px-2.5 py-1 text-[11px] font-semibold text-[#0b57d0] hover:bg-[#d3e3fd]"
+                      className="inline-flex w-fit items-center gap-1 rounded-lg bg-[#e8f0fe] px-2.5 py-1 text-[11px] font-semibold text-[#0b57d0] hover:bg-[#d3e3fd] disabled:opacity-50"
                     >
                       <Star className="h-3 w-3" />
                       <span>{t.venuePhotos.setAsCover}</span>
@@ -207,7 +284,7 @@ export function VenuePhotoManager() {
                   )}
                   <button
                     type="button"
-                    disabled={idx === 0}
+                    disabled={idx === 0 || busyId === photo.id}
                     onClick={() => void movePhoto(idx, -1)}
                     aria-label={t.venuePhotos.moveUp}
                     title={t.venuePhotos.moveUp}
@@ -217,7 +294,7 @@ export function VenuePhotoManager() {
                   </button>
                   <button
                     type="button"
-                    disabled={idx === photos.length - 1}
+                    disabled={idx === photos.length - 1 || busyId === photo.id}
                     onClick={() => void movePhoto(idx, 1)}
                     aria-label={t.venuePhotos.moveDown}
                     title={t.venuePhotos.moveDown}
@@ -229,8 +306,9 @@ export function VenuePhotoManager() {
 
                 <button
                   type="button"
+                  disabled={busyId === photo.id}
                   onClick={() => void deletePhoto(photo.id)}
-                  className="inline-flex w-fit items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50"
+                  className="inline-flex w-fit items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
                 >
                   <Trash2 className="h-3 w-3" />
                   <span>{t.venuePhotos.deletePhoto}</span>

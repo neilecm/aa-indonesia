@@ -86,6 +86,8 @@ export interface CommunityDict {
     sobrietyLabel: string;
     daysLabel: string;
     homeGroupLabel: string;
+    languagesLabel: string;
+    viewProfile: string;
     emptyTitle: string;
     emptyBody: string;
     emptyBodyPrefix: string;
@@ -339,6 +341,8 @@ const EN: CommunityDict = {
     sobrietyLabel: "Sobriety:",
     daysLabel: "days",
     homeGroupLabel: "Home Group:",
+    languagesLabel: "Languages:",
+    viewProfile: "View profile →",
     emptyTitle: "No members are marked as available to sponsor yet.",
     emptyBody: "Members can opt in under Settings, or an Admin can toggle availability in the Admin panel.",
     emptyBodyPrefix: "Members can opt in under ",
@@ -619,6 +623,8 @@ const ID: CommunityDict = {
     sobrietyLabel: "Kesadaran:",
     daysLabel: "hari",
     homeGroupLabel: "Grup Utama:",
+    languagesLabel: "Bahasa:",
+    viewProfile: "Lihat profil →",
     emptyTitle: "Belum ada anggota yang ditandai tersedia sebagai sponsor.",
     emptyBody: "Anggota dapat mengaktifkannya di Pengaturan, atau Admin dapat mengaturnya di Panel Admin.",
     emptyBodyPrefix: "Anggota dapat mengaktifkannya di ",

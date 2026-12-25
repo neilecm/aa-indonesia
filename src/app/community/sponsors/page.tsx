@@ -1,44 +1,117 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Users } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
+import { MemberAvatar } from "@/components/MemberAvatar";
+import { CountryFlag } from "@/components/CountryFlag";
 
-interface SponsorRecord {
+interface SponsorCardData {
   id: string;
+  memberId: string | null;
   displayName: string;
-  availableToSponsor: boolean;
+  avatarUrl: string | null;
+  countryCode: string | null;
+  languages: string[];
+  bio: string | null;
   homeGroup: string | null;
   durationLabel: string | null;
   daysSober: number | null;
+  availableToSponsor: boolean;
 }
 
 export default function CommunitySponsorsPage() {
   const router = useRouter();
   const { t } = useLanguage();
-  const [records, setRecords] = useState<SponsorRecord[]>([]);
+  const [sponsors, setSponsors] = useState<SponsorCardData[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch("/api/community/birthdays").then(async (bRes) => {
-      if (bRes.status === 401 || bRes.status === 403) {
+    fetch("/api/community/sponsors").then(async (res) => {
+      if (res.status === 401 || res.status === 403) {
         router.push("/community/login");
         return;
       }
-      if (bRes.ok) {
-        const data = (await bRes.json()) as {
-          records?: SponsorRecord[];
-          userSponsors?: SponsorRecord[];
-        };
-        setRecords([...(data.records ?? []), ...(data.userSponsors ?? [])]);
+      if (res.ok) {
+        const data = (await res.json()) as { sponsors?: SponsorCardData[] };
+        setSponsors(data.sponsors ?? []);
       }
       setLoading(false);
     });
   }, [router]);
 
-  const sponsors = useMemo(() => records.filter((r) => r.availableToSponsor), [records]);
+  const renderCardContent = (s: SponsorCardData) => (
+    <>
+      <div>
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <MemberAvatar
+              displayName={s.displayName}
+              avatarUrl={s.avatarUrl}
+              size="sm"
+            />
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <span className="truncate text-sm font-bold text-[#1f1f1f] group-hover:text-[#0b57d0]">
+                {s.displayName}
+              </span>
+              <CountryFlag code={s.countryCode} className="h-3.5 w-5" />
+            </div>
+          </div>
+          <span className="shrink-0 rounded-md bg-[#e8f0fe] px-2 py-0.5 text-[10px] font-semibold text-[#0b57d0]">
+            {t.sponsors.availableBadge}
+          </span>
+        </div>
+
+        {(s.durationLabel || s.homeGroup) && (
+          <div className="mt-3 space-y-0.5 text-xs text-[#444746]">
+            {s.durationLabel && s.daysSober != null && (
+              <p>
+                {t.sponsors.sobrietyLabel}{" "}
+                <strong className="text-[#1f1f1f]">{s.durationLabel}</strong> (
+                {s.daysSober.toLocaleString()} {t.sponsors.daysLabel})
+              </p>
+            )}
+            {s.homeGroup && (
+              <p>
+                {t.sponsors.homeGroupLabel}{" "}
+                <strong className="text-[#1f1f1f]">{s.homeGroup}</strong>
+              </p>
+            )}
+          </div>
+        )}
+
+        {s.languages.length > 0 && (
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] text-[#444746]">
+              {t.sponsors.languagesLabel}
+            </span>
+            {s.languages.map((lang) => (
+              <span
+                key={lang}
+                className="rounded-md border border-slate-200 bg-[#f8f9fa] px-2 py-0.5 text-[11px] font-medium text-[#1f1f1f]"
+              >
+                {lang}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {s.bio && (
+          <p className="mt-2.5 line-clamp-3 text-xs leading-relaxed text-[#444746]">
+            {s.bio}
+          </p>
+        )}
+      </div>
+
+      {s.memberId && (
+        <div className="mt-3 border-t border-slate-100 pt-2.5 text-[11px] font-semibold text-[#0b57d0] group-hover:underline">
+          {t.sponsors.viewProfile}
+        </div>
+      )}
+    </>
+  );
 
   return (
     <div className="space-y-5">
@@ -47,9 +120,7 @@ export default function CommunitySponsorsPage() {
           <Users className="h-5 w-5 text-[#0b57d0]" strokeWidth={1.75} />
           <span>{t.sponsors.title}</span>
         </h1>
-        <p className="text-xs text-[#444746]">
-          {t.sponsors.subtitle}
-        </p>
+        <p className="text-xs text-[#444746]">{t.sponsors.subtitle}</p>
       </div>
 
       <section className="rounded-xl border border-slate-200 bg-white p-5">
@@ -71,29 +142,24 @@ export default function CommunitySponsorsPage() {
           </div>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {sponsors.map((s) => (
-              <div key={s.id} className="rounded-xl border border-slate-200 bg-[#f8f9fa] p-4 text-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-bold text-[#1f1f1f]">{s.displayName}</span>
-                  <span className="rounded-md bg-[#e8f0fe] px-2 py-0.5 text-[10px] font-semibold text-[#0b57d0]">
-                    {t.sponsors.availableBadge}
-                  </span>
+            {sponsors.map((s) =>
+              s.memberId ? (
+                <Link
+                  key={s.id}
+                  href={`/community/members/${s.memberId}`}
+                  className="group flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 text-xs transition hover:border-[#0b57d0]/50 hover:bg-[#f8faff]"
+                >
+                  {renderCardContent(s)}
+                </Link>
+              ) : (
+                <div
+                  key={s.id}
+                  className="flex flex-col justify-between rounded-xl border border-slate-200 bg-[#f8f9fa] p-4 text-xs"
+                >
+                  {renderCardContent(s)}
                 </div>
-                {s.durationLabel && s.daysSober != null && (
-                  <p className="mt-1.5 text-[#444746]">
-                    {t.sponsors.sobrietyLabel}{" "}
-                    <strong className="text-[#1f1f1f]">{s.durationLabel}</strong> (
-                    {s.daysSober.toLocaleString()} {t.sponsors.daysLabel})
-                  </p>
-                )}
-                {s.homeGroup && (
-                  <p className="mt-0.5 text-[#444746]">
-                    {t.sponsors.homeGroupLabel}{" "}
-                    <strong className="text-[#1f1f1f]">{s.homeGroup}</strong>
-                  </p>
-                )}
-              </div>
-            ))}
+              )
+            )}
           </div>
         )}
       </section>

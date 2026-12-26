@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Calendar, Globe, HeartHandshake, Info, MapPin, Menu, Phone, ShieldCheck, Users, X } from "lucide-react";
+import { ArrowLeftRight, Calendar, Globe, HeartHandshake, Info, LogOut, MapPin, Menu, Phone, ShieldCheck, Users, X } from "lucide-react";
 import { getDictionaries, type Locale } from "@/lib/i18n";
 
 export function PublicNav({
@@ -16,10 +17,17 @@ export function PublicNav({
   isLoggedIn?: boolean;
   canManage?: boolean;
 }) {
+  const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const t = getDictionaries(locale);
   const otherLocale: Locale = locale === "en" ? "id" : "en";
   const otherPath = `/${otherLocale}${currentPath}`;
+
+  async function logout() {
+    await fetch("/api/auth/me", { method: "DELETE" });
+    setMenuOpen(false);
+    router.refresh();
+  }
 
   const navItems = [
     { href: `/${locale}/meetings`, label: t.nav.meetings, icon: MapPin },
@@ -116,6 +124,27 @@ export function PublicNav({
                 <Globe strokeWidth={1.75} className="h-4 w-4 shrink-0 text-gray-600" />
                 <span>{locale === "en" ? "Ganti ke Bahasa Indonesia" : "Switch to English"}</span>
               </Link>
+              {isLoggedIn && (
+                <>
+                  <div className="my-1.5 border-t border-gray-100" />
+                  <Link
+                    href="/community/login"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex w-full items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-[#1f1f1f] transition-colors hover:bg-gray-100/80"
+                  >
+                    <ArrowLeftRight strokeWidth={1.75} className="h-4 w-4 shrink-0 text-gray-600" />
+                    <span>{t.nav.switchAccount}</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => void logout()}
+                    className="flex w-full items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm font-medium text-rose-700 transition-colors hover:bg-rose-50"
+                  >
+                    <LogOut strokeWidth={1.75} className="h-4 w-4 shrink-0 text-rose-600" />
+                    <span>{t.nav.signOut}</span>
+                  </button>
+                </>
+              )}
             </nav>
           )}
         </div>

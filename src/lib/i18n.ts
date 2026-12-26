@@ -105,6 +105,8 @@ export function getDictionaries(locale: Locale) {
         community: "Komunitas Anggota",
         manage: "Kelola Jadwal",
         login: "Masuk Anggota",
+        switchAccount: "Ganti Akun",
+        signOut: "Keluar",
       },
       hero: {
         badge: "Gratis • Anonim • Terbuka untuk Siapa Saja yang Ingin Berhenti Minum",
@@ -150,6 +152,8 @@ export function getDictionaries(locale: Locale) {
       community: "Members' Community",
       manage: "Manage Meetings",
       login: "Member Login",
+      switchAccount: "Switch Account",
+      signOut: "Sign Out",
     },
     hero: {
       badge: "Free • Anonymous • Open to Anyone with a Desire to Stop Drinking",

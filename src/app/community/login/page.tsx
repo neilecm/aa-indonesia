@@ -9,7 +9,7 @@ import { useLanguage } from "@/components/LanguageProvider";
 export default function CommunityLoginPage() {
   const router = useRouter();
   const { t } = useLanguage();
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [mode, setMode] = useState<"login" | "register" | "forgot">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -19,13 +19,33 @@ export default function CommunityLoginPage() {
   const [sobrietyStartDate, setSobrietyStartDate] = useState("");
   const [availableToSponsor, setAvailableToSponsor] = useState(false);
   const [error, setError] = useState("");
+  const [successMsg, setSuccessMsg] = useState("");
   const [loading, setLoading] = useState(false);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    setSuccessMsg("");
     setLoading(true);
     try {
+      if (mode === "forgot") {
+        const res = await fetch("/api/auth/forgot-password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email }),
+        });
+        const data = (await res.json()) as { error?: string; message?: string };
+        if (!res.ok) {
+          setError(data.error || "Unable to send reset email.");
+          return;
+        }
+        setSuccessMsg(
+          data.message ||
+            "If an account exists for that email, a password reset link has been sent."
+        );
+        return;
+      }
+
       const endpoint = mode === "login" ? "/api/auth/login" : "/api/auth/register";
       const parsedLat = lat.trim() !== "" && !Number.isNaN(Number(lat)) ? Number(lat) : null;
       const parsedLng = lng.trim() !== "" && !Number.isNaN(Number(lng)) ? Number(lng) : null;
@@ -82,32 +102,51 @@ export default function CommunityLoginPage() {
           </p>
         </div>
 
-        <div className="mt-5 grid grid-cols-2 gap-2 rounded-full bg-[#f0f4f9] p-1 text-xs font-semibold">
-          <button
-            type="button"
-            onClick={() => {
-              setMode("login");
-              setError("");
-            }}
-            className={`rounded-full py-2 transition ${
-              mode === "login" ? "bg-white text-[#0b57d0] shadow-xs" : "text-[#444746]"
-            }`}
-          >
-            Sign In
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode("register");
-              setError("");
-            }}
-            className={`rounded-full py-2 transition ${
-              mode === "register" ? "bg-white text-[#0b57d0] shadow-xs" : "text-[#444746]"
-            }`}
-          >
-            Register
-          </button>
-        </div>
+        {mode === "forgot" ? (
+          <div className="mt-5 flex items-center justify-between rounded-2xl bg-[#f0f4f9] px-4 py-2.5">
+            <span className="text-xs font-semibold text-[#1f1f1f]">Reset Password</span>
+            <button
+              type="button"
+              onClick={() => {
+                setMode("login");
+                setError("");
+                setSuccessMsg("");
+              }}
+              className="text-xs font-semibold text-[#0b57d0] hover:underline"
+            >
+              ← Back to Sign In
+            </button>
+          </div>
+        ) : (
+          <div className="mt-5 grid grid-cols-2 gap-2 rounded-full bg-[#f0f4f9] p-1 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => {
+                setMode("login");
+                setError("");
+                setSuccessMsg("");
+              }}
+              className={`rounded-full py-2 transition ${
+                mode === "login" ? "bg-white text-[#0b57d0] shadow-xs" : "text-[#444746]"
+              }`}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode("register");
+                setError("");
+                setSuccessMsg("");
+              }}
+              className={`rounded-full py-2 transition ${
+                mode === "register" ? "bg-white text-[#0b57d0] shadow-xs" : "text-[#444746]"
+              }`}
+            >
+              Register
+            </button>
+          </div>
+        )}
 
         <form onSubmit={onSubmit} className="mt-5 space-y-4">
           {mode === "register" && (
@@ -187,21 +226,44 @@ export default function CommunityLoginPage() {
             />
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-[#444746]">Password</label>
-            <input
-              type="password"
-              required
-              minLength={8}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-            />
-          </div>
+          {mode !== "forgot" && (
+            <div>
+              <div className="flex items-center justify-between">
+                <label className="block text-xs font-semibold text-[#444746]">Password</label>
+                {mode === "login" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode("forgot");
+                      setError("");
+                      setSuccessMsg("");
+                    }}
+                    className="text-xs font-medium text-[#0b57d0] hover:underline"
+                  >
+                    Forgot password?
+                  </button>
+                )}
+              </div>
+              <input
+                type="password"
+                required
+                minLength={8}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              />
+            </div>
+          )}
 
           {error && (
             <div className="rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
               {error}
+            </div>
+          )}
+
+          {successMsg && (
+            <div className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700">
+              {successMsg}
             </div>
           )}
 
@@ -210,7 +272,13 @@ export default function CommunityLoginPage() {
             disabled={loading}
             className="w-full rounded-full bg-[#0b57d0] py-2.5 text-sm font-semibold text-white transition hover:bg-[#0842a0] disabled:opacity-50"
           >
-            {loading ? "Please wait..." : mode === "login" ? "Sign In" : "Create Anonymous Account"}
+            {loading
+              ? "Please wait..."
+              : mode === "forgot"
+                ? "Send Reset Link"
+                : mode === "login"
+                  ? "Sign In"
+                  : "Create Anonymous Account"}
           </button>
         </form>
       </div>

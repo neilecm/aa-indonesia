@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import type { User } from "@prisma/client";
 import { decryptBuffer, decryptText, encryptBuffer, encryptText, isEncryptedBuffer } from "../src/lib/crypto";
+import { generateResetToken, hashResetToken } from "../src/lib/email";
 import { sanitizeMemberProfile } from "../src/lib/privacy";
 import {
   canViewerAccessMediaRecord,
@@ -548,5 +549,19 @@ describe("Listing Validation (Meetings, Contacts, Hometowns)", () => {
 
     expect(validateRegionName("A")?.field).toBe("newRegion");
     expect(validateRegionName("Paranagua")).toBeNull();
+  });
+});
+
+describe("Password Reset Token Helpers", () => {
+  it("generates unique 64-char hex tokens and deterministic SHA-256 hashes", () => {
+    const first = generateResetToken();
+    const second = generateResetToken();
+
+    expect(first.rawToken).toMatch(/^[a-f0-9]{64}$/);
+    expect(first.tokenHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(first.rawToken).not.toBe(first.tokenHash);
+    expect(first.rawToken).not.toBe(second.rawToken);
+    expect(hashResetToken(first.rawToken)).toBe(first.tokenHash);
+    expect(hashResetToken(`  ${first.rawToken}  `)).toBe(first.tokenHash);
   });
 });

@@ -27,6 +27,13 @@ const ALLOWED_KEYS = new Set([
   "TEAMS_CLIENT_ID",
   "TEAMS_CLIENT_SECRET",
   "TEAMS_ORGANIZER_USER_ID",
+  "SMTP_HOST",
+  "SMTP_PORT",
+  "SMTP_USER",
+  "SMTP_PASS",
+  "SMTP_FROM",
+  "RESEND_API_KEY",
+  "EMAIL_FROM",
 ]);
 
 export function isAllowedSettingKey(key: string): boolean {

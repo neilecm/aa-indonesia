@@ -48,10 +48,24 @@ export default function AdminApiKeysPage() {
   });
   const [vcMsg, setVcMsg] = useState<Record<string, string>>({});
 
+  const [smtpStatus, setSmtpStatus] = useState<VideoProviderStatus>({ configured: false, source: "none", fields: {} });
+  const [resendStatus, setResendStatus] = useState<VideoProviderStatus>({ configured: false, source: "none", fields: {} });
+  const [smtpDraft, setSmtpDraft] = useState({
+    SMTP_HOST: "",
+    SMTP_PORT: "587",
+    SMTP_USER: "",
+    SMTP_PASS: "",
+    SMTP_FROM: "",
+  });
+  const [resendDraft, setResendDraft] = useState({ RESEND_API_KEY: "", EMAIL_FROM: "" });
+  const [testEmailTo, setTestEmailTo] = useState("");
+  const [emailMsg, setEmailMsg] = useState("");
+
   async function loadConfig() {
-    const [res, vcRes] = await Promise.all([
+    const [res, vcRes, emailRes] = await Promise.all([
       fetch("/api/admin/settings/google-maps"),
       fetch("/api/admin/settings/video-conferencing"),
+      fetch("/api/admin/settings/email"),
     ]);
     if (res.status === 401 || res.status === 403) {
       router.push("/community");
@@ -64,6 +78,57 @@ export default function AdminApiKeysPage() {
       const vc = (await vcRes.json()) as { zoom: VideoProviderStatus; teams: VideoProviderStatus };
       setZoomStatus(vc.zoom);
       setTeamsStatus(vc.teams);
+    }
+    if (emailRes.ok) {
+      const em = (await emailRes.json()) as { smtp: VideoProviderStatus; resend: VideoProviderStatus };
+      setSmtpStatus(em.smtp);
+      setResendStatus(em.resend);
+    }
+  }
+
+  async function saveEmailProvider(provider: "smtp" | "resend") {
+    setEmailMsg("");
+    const values = provider === "smtp" ? smtpDraft : resendDraft;
+    const res = await fetch("/api/admin/settings/email", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ provider, values }),
+    });
+    const d = (await res.json()) as { error?: string };
+    if (!res.ok) {
+      setEmailMsg(d.error || "Could not save email credentials.");
+      return;
+    }
+    if (provider === "smtp") {
+      setSmtpDraft({ SMTP_HOST: "", SMTP_PORT: "587", SMTP_USER: "", SMTP_PASS: "", SMTP_FROM: "" });
+    } else {
+      setResendDraft({ RESEND_API_KEY: "", EMAIL_FROM: "" });
+    }
+    setEmailMsg("Email credentials encrypted and saved.");
+    await loadConfig();
+  }
+
+  async function testEmailDelivery() {
+    setEmailMsg("Sending test email...");
+    const res = await fetch("/api/admin/settings/email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ to: testEmailTo.trim() || undefined }),
+    });
+    const d = (await res.json()) as { ok?: boolean; error?: string; sentTo?: string; provider?: string };
+    setEmailMsg(
+      d.ok
+        ? `Test email sent to ${d.sentTo} via ${d.provider}!`
+        : d.error || "Test email failed."
+    );
+  }
+
+  async function clearEmailProvider(provider: "smtp" | "resend") {
+    setEmailMsg("");
+    const res = await fetch(`/api/admin/settings/email?provider=${provider}`, { method: "DELETE" });
+    if (res.ok) {
+      setEmailMsg(`${provider.toUpperCase()} credentials removed.`);
+      await loadConfig();
     }
   }
 
@@ -491,6 +556,150 @@ export default function AdminApiKeysPage() {
                 Remove
               </button>
             )}
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">
+                Email Delivery (Password Recovery)
+              </h2>
+              <p className="mt-1 text-xs text-slate-600">
+                Configure <strong>SMTP</strong> (e.g. Gmail App Password) or{" "}
+                <strong>Resend API</strong> so members can receive password reset emails.
+              </p>
+            </div>
+            <span
+              className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                smtpStatus.configured || resendStatus.configured
+                  ? "bg-emerald-50 text-emerald-700"
+                  : "bg-amber-50 text-amber-700"
+              }`}
+            >
+              {resendStatus.configured
+                ? `Resend Active (${resendStatus.source})`
+                : smtpStatus.configured
+                  ? `SMTP Active (${smtpStatus.source})`
+                  : "Not Configured"}
+            </span>
+          </div>
+
+          {emailMsg && (
+            <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700">
+              {emailMsg}
+            </div>
+          )}
+
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <input
+              type="text"
+              placeholder={smtpStatus.fields.SMTP_HOST?.masked || "SMTP Host (e.g. smtp.gmail.com)"}
+              value={smtpDraft.SMTP_HOST}
+              onChange={(e) => setSmtpDraft((p) => ({ ...p, SMTP_HOST: e.target.value }))}
+              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+            />
+            <input
+              type="text"
+              placeholder={smtpStatus.fields.SMTP_PORT?.masked || "SMTP Port (587 or 465)"}
+              value={smtpDraft.SMTP_PORT}
+              onChange={(e) => setSmtpDraft((p) => ({ ...p, SMTP_PORT: e.target.value }))}
+              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+            />
+            <input
+              type="text"
+              placeholder={smtpStatus.fields.SMTP_USER?.masked || "SMTP Username / Email"}
+              value={smtpDraft.SMTP_USER}
+              onChange={(e) => setSmtpDraft((p) => ({ ...p, SMTP_USER: e.target.value }))}
+              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+            />
+            <input
+              type="password"
+              placeholder={smtpStatus.fields.SMTP_PASS?.masked || "SMTP Password / App Password"}
+              value={smtpDraft.SMTP_PASS}
+              onChange={(e) => setSmtpDraft((p) => ({ ...p, SMTP_PASS: e.target.value }))}
+              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+            />
+            <input
+              type="text"
+              placeholder={smtpStatus.fields.SMTP_FROM?.masked || "From (optional, e.g. A.A. Indonesia <noreply@...>)"}
+              value={smtpDraft.SMTP_FROM}
+              onChange={(e) => setSmtpDraft((p) => ({ ...p, SMTP_FROM: e.target.value }))}
+              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:col-span-2"
+            />
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => saveEmailProvider("smtp")}
+              className="rounded-xl bg-[#0b57d0] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0842a0]"
+            >
+              Save SMTP Settings
+            </button>
+            {smtpStatus.source === "database" && (
+              <button
+                type="button"
+                onClick={() => clearEmailProvider("smtp")}
+                className="rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"
+              >
+                Remove SMTP
+              </button>
+            )}
+          </div>
+
+          <div className="mt-5 border-t border-slate-100 pt-4">
+            <p className="text-xs font-semibold text-slate-800">Or use Resend API</p>
+            <div className="mt-2 grid gap-3 sm:grid-cols-2">
+              <input
+                type="password"
+                placeholder={resendStatus.fields.RESEND_API_KEY?.masked || "Resend API Key (re_...)"}
+                value={resendDraft.RESEND_API_KEY}
+                onChange={(e) => setResendDraft((p) => ({ ...p, RESEND_API_KEY: e.target.value }))}
+                className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+              />
+              <input
+                type="text"
+                placeholder={resendStatus.fields.EMAIL_FROM?.masked || "From Email (e.g. A.A. Indonesia <noreply@aa.neilecm.com>)"}
+                value={resendDraft.EMAIL_FROM}
+                onChange={(e) => setResendDraft((p) => ({ ...p, EMAIL_FROM: e.target.value }))}
+                className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+              />
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => saveEmailProvider("resend")}
+                className="rounded-xl bg-[#0b57d0] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0842a0]"
+              >
+                Save Resend Key
+              </button>
+              {resendStatus.source === "database" && (
+                <button
+                  type="button"
+                  onClick={() => clearEmailProvider("resend")}
+                  className="rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"
+                >
+                  Remove Resend
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
+            <input
+              type="email"
+              placeholder="Test recipient email (defaults to your admin email)"
+              value={testEmailTo}
+              onChange={(e) => setTestEmailTo(e.target.value)}
+              className="min-w-[240px] flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+            />
+            <button
+              type="button"
+              onClick={() => void testEmailDelivery()}
+              className="rounded-xl bg-[#e8f0fe] px-4 py-2 text-xs font-semibold text-[#0b57d0] hover:bg-[#d3e3fd]"
+            >
+              Send Test Email
+            </button>
           </div>
         </section>
       </div>

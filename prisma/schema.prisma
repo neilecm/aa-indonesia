@@ -133,6 +133,7 @@ model User {
   reportsResolved      ModerationReport[]  @relation("ReportsResolved")
   sobrietyRecord       SobrietyRecord?
   gratitudeEntries     GratitudeEntry[]
+  passwordResetTokens  PasswordResetToken[]
 }
 
 model InviteCode {
@@ -589,4 +590,17 @@ model VenuePhoto {
   updatedAt DateTime @updatedAt
 
   @@index([venueSlug, sortOrder])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
 }

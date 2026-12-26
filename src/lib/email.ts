@@ -12,6 +12,8 @@ export interface SendEmailInput {
 export interface SendEmailResult {
   ok: boolean;
   provider?: "resend" | "smtp";
+  messageId?: string;
+  smtpResponse?: string;
   error?: string;
 }
 
@@ -76,18 +78,24 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
       });
       if (!res.ok) {
         const errBody = (await res.json().catch(() => ({}))) as { message?: string };
+        const errMsg = errBody.message || `Resend returned HTTP ${res.status}.`;
+        console.error(`[email] Resend send failed to ${input.to}: ${errMsg}`);
         return {
           ok: false,
           provider: "resend",
-          error: errBody.message || `Resend returned HTTP ${res.status}.`,
+          error: errMsg,
         };
       }
-      return { ok: true, provider: "resend" };
+      const okBody = (await res.json().catch(() => ({}))) as { id?: string };
+      console.info(`[email] Resend sent to ${input.to} (id: ${okBody.id || "n/a"})`);
+      return { ok: true, provider: "resend", messageId: okBody.id };
     } catch (err) {
+      const errMsg = err instanceof Error ? err.message : "Failed to connect to Resend API.";
+      console.error(`[email] Resend connection error to ${input.to}: ${errMsg}`);
       return {
         ok: false,
         provider: "resend",
-        error: err instanceof Error ? err.message : "Failed to connect to Resend API.",
+        error: errMsg,
       };
     }
   }
@@ -96,6 +104,10 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
     const port = Number(smtpPortRaw || "587");
     const safePort = Number.isFinite(port) && port > 0 ? port : 587;
     const from = smtpFrom || emailFrom || `A.A. Indonesia <${smtpUser}>`;
+
+    console.info(
+      `[email] Sending via SMTP (${smtpHost}:${safePort}, user=${smtpUser}, from=${from}) to ${input.to}`
+    );
 
     try {
       const transporter = nodemailer.createTransport({
@@ -107,19 +119,36 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
           pass: smtpPass,
         },
       });
-      await transporter.sendMail({
+      const info = await transporter.sendMail({
         from,
         to: input.to,
         subject: input.subject,
         html: input.html,
         text: input.text,
       });
-      return { ok: true, provider: "smtp" };
+      console.info(
+        `[email] SMTP sent to ${input.to} | messageId=${info.messageId} | response=${info.response}`
+      );
+      return {
+        ok: true,
+        provider: "smtp",
+        messageId: info.messageId,
+        smtpResponse: info.response,
+      };
     } catch (err) {
+      const smtpErr = err as { code?: string; responseCode?: number; response?: string; message?: string };
+      const detail = [
+        smtpErr.code ? `code=${smtpErr.code}` : "",
+        smtpErr.responseCode ? `responseCode=${smtpErr.responseCode}` : "",
+        smtpErr.response || smtpErr.message || "SMTP delivery failed.",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      console.error(`[email] SMTP failed to ${input.to} (${smtpHost}:${safePort}): ${detail}`);
       return {
         ok: false,
         provider: "smtp",
-        error: err instanceof Error ? err.message : "SMTP delivery failed.",
+        error: detail,
       };
     }
   }

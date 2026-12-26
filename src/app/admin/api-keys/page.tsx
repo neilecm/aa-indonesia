@@ -109,16 +109,27 @@ export default function AdminApiKeysPage() {
   }
 
   async function testEmailDelivery() {
+    if (!testEmailTo.trim() || !testEmailTo.includes("@")) {
+      setEmailMsg("Please enter a real recipient email address (e.g. neilcardosodemiranda@gmail.com).");
+      return;
+    }
     setEmailMsg("Sending test email...");
     const res = await fetch("/api/admin/settings/email", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ to: testEmailTo.trim() || undefined }),
+      body: JSON.stringify({ to: testEmailTo.trim() }),
     });
-    const d = (await res.json()) as { ok?: boolean; error?: string; sentTo?: string; provider?: string };
+    const d = (await res.json()) as {
+      ok?: boolean;
+      error?: string;
+      sentTo?: string;
+      provider?: string;
+      response?: string;
+      messageId?: string;
+    };
     setEmailMsg(
       d.ok
-        ? `Test email sent to ${d.sentTo} via ${d.provider}!`
+        ? `Test email sent to ${d.sentTo} via ${d.provider}${d.response ? ` (${d.response})` : ""}`
         : d.error || "Test email failed."
     );
   }
@@ -688,7 +699,7 @@ export default function AdminApiKeysPage() {
           <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
             <input
               type="email"
-              placeholder="Test recipient email (defaults to your admin email)"
+              placeholder="Enter real recipient email (e.g. neilcardosodemiranda@gmail.com)"
               value={testEmailTo}
               onChange={(e) => setTestEmailTo(e.target.value)}
               className="min-w-[240px] flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"

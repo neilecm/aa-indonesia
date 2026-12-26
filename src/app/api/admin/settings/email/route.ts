@@ -113,9 +113,15 @@ export async function POST(req: NextRequest) {
   }
 
   const body = (await req.json().catch(() => ({}))) as { to?: string };
-  const targetEmail = body.to?.trim() || user.email;
-  if (!targetEmail || !targetEmail.includes("@")) {
-    return NextResponse.json({ error: "Please provide a valid recipient email." }, { status: 400 });
+  const targetEmail = (body.to?.trim() || (user.email.endsWith(".local") ? "" : user.email)).trim();
+  if (!targetEmail || !targetEmail.includes("@") || targetEmail.endsWith(".local")) {
+    return NextResponse.json(
+      {
+        error:
+          "Please enter a real recipient email address (e.g. neilcardosodemiranda@gmail.com). Cannot send test email to a .local address.",
+      },
+      { status: 400 }
+    );
   }
 
   const result = await sendEmail({
@@ -133,6 +139,8 @@ export async function POST(req: NextRequest) {
     ok: true,
     provider: result.provider,
     sentTo: targetEmail,
+    messageId: result.messageId,
+    response: result.smtpResponse,
   });
 }
 

@@ -45,6 +45,9 @@ export async function POST(req: NextRequest) {
   try {
     const user = await prisma.user.findUnique({ where: { email } });
     if (!user || user.status === "SUSPENDED") {
+      console.info(
+        `[forgot-password] Skipping reset email for "${email}" (${!user ? "no matching user in database" : "account suspended"})`
+      );
       return NextResponse.json({ ok: true, message: GENERIC_SUCCESS_MSG });
     }
 
@@ -70,6 +73,8 @@ export async function POST(req: NextRequest) {
       req.nextUrl.origin;
     const resetUrl = `${origin}/community/reset-password?token=${encodeURIComponent(rawToken)}`;
 
+    console.info(`[forgot-password] Attempting reset email to ${user.email} (origin=${origin})`);
+
     const mailRes = await sendPasswordResetEmail({
       to: user.email,
       displayName: user.displayName,
@@ -77,12 +82,16 @@ export async function POST(req: NextRequest) {
     });
 
     if (!mailRes.ok) {
-      console.error("[POST /api/auth/forgot-password] Mail send failed:", mailRes.error);
+      console.error(`[forgot-password] Mail send failed for ${user.email}: ${mailRes.error}`);
       return NextResponse.json(
         { error: mailRes.error || "Unable to send reset email right now." },
         { status: 502 }
       );
     }
+
+    console.info(
+      `[forgot-password] Reset email sent to ${user.email} via ${mailRes.provider} (${mailRes.smtpResponse || mailRes.messageId || "ok"})`
+    );
 
     return NextResponse.json({ ok: true, message: GENERIC_SUCCESS_MSG });
   } catch (err) {

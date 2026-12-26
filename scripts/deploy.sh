@@ -17,6 +17,7 @@ rsync -avz --delete \
   --exclude='test-results' \
   --exclude='prisma/dev.db*' \
   --exclude='prisma/backups' \
+  --exclude='.secrets-vault.json' \
   ./ "$REMOTE_HOST:$REMOTE_DIR/"
 
 echo "3. Installing dependencies, pushing schema, building, and restarting PM2..."

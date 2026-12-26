@@ -6,6 +6,7 @@
 *.key
 id_rsa*
 secrets/
+.secrets-vault.json
 
 # Dependencies & build artifacts
 node_modules/
